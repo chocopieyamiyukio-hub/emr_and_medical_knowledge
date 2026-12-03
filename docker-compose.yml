@@ -1,0 +1,52 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: smart_clinic_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: smart_clinic
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d smart_clinic"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    container_name: smart_clinic_api
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Background Worker: နေ့စဉ် Knowledge Review Expiry Check (FR-KH-017) နှင့် Embedding Maintenance
+  worker:
+    build: ./backend
+    container_name: smart_clinic_worker
+    env_file:
+      - ./backend/.env
+    command: >
+      python -c "import time; from app.config.database import SessionLocal;
+      from app.controllers.knowledge_controller import expire_overdue_articles;
+      while True:
+          with SessionLocal() as db:
+              expire_overdue_articles(db)
+          time.sleep(3600)"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

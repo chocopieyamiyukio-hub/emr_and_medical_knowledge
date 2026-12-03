@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'constants/app_theme.dart';
+import 'logic/ai_assistant/ai_chat_bloc.dart';
+import 'logic/appointment/appointment_bloc.dart';
+import 'logic/auth/auth_bloc.dart';
+import 'logic/auth/auth_event.dart';
+import 'logic/auth/auth_state.dart';
+import 'logic/emr/encounter_bloc.dart';
+import 'logic/knowledge/knowledge_bloc.dart';
+import 'logic/patient/patient_bloc.dart';
+import 'logic/pharmacy/inventory_cubit.dart';
+import 'logic/pharmacy/prescription_cubit.dart';
+import 'logic/sync/sync_bloc.dart';
+import 'logic/sync/sync_event.dart';
+import 'repositories/ai_repository.dart';
+import 'repositories/appointment_repository.dart';
+import 'repositories/auth_repository.dart';
+import 'repositories/emr_repository.dart';
+import 'repositories/knowledge_repository.dart';
+import 'repositories/patient_repository.dart';
+import 'repositories/pharmacy_repository.dart';
+import 'repositories/sync_repository.dart';
+import 'services/clinical_db_service.dart';
+import 'services/connectivity_service.dart';
+import 'services/dio_client_service.dart';
+import 'services/knowledge_db_service.dart';
+import 'services/secure_storage_service.dart';
+import 'ui/screens/login_screen.dart';
+import 'ui/screens/role_dashboard_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SmartClinicEmrApp());
+}
+
+/// Smart Clinic EMR & Medical Knowledge Hub Flutter Application Root (BLoC Layered Architecture)။
+class SmartClinicEmrApp extends StatefulWidget {
+  const SmartClinicEmrApp({
+    super.key,
+    this.secureStorage,
+    this.connectivityService,
+    this.clinicalDbService,
+    this.knowledgeDbService,
+    this.dioClientService,
+  });
+
+  final SecureStorageService? secureStorage;
+  final ConnectivityService? connectivityService;
+  final ClinicalDbService? clinicalDbService;
+  final KnowledgeDbService? knowledgeDbService;
+  final DioClientService? dioClientService;
+
+  @override
+  State<SmartClinicEmrApp> createState() => _SmartClinicEmrAppState();
+}
+
+class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
+  String _lang = 'my';
+
+  late final SecureStorageService _secureStorage;
+  late final ConnectivityService _connectivity;
+  late final ClinicalDbService _clinicalDb;
+  late final KnowledgeDbService _knowledgeDb;
+  late final DioClientService _dioClient;
+
+  late final AuthRepository _authRepo;
+  late final PatientRepository _patientRepo;
+  late final AppointmentRepository _apptRepo;
+  late final EmrRepository _emrRepo;
+  late final PharmacyRepository _pharmacyRepo;
+  late final KnowledgeRepository _knowledgeRepo;
+  late final AiRepository _aiRepo;
+  late final SyncRepository _syncRepo;
+
+  @override
+  void initState() {
+    super.initState();
+    _secureStorage = widget.secureStorage ?? SecureStorageService();
+    _connectivity = widget.connectivityService ?? ConnectivityService();
+    _clinicalDb = widget.clinicalDbService ??
+        ClinicalDbService(secureStorage: _secureStorage);
+    _knowledgeDb = widget.knowledgeDbService ?? KnowledgeDbService();
+    _dioClient = widget.dioClientService ??
+        DioClientService(secureStorage: _secureStorage);
+
+    _authRepo = AuthRepository(
+      dioClient: _dioClient,
+      secureStorage: _secureStorage,
+      clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _patientRepo = PatientRepository(
+      dioClient: _dioClient,
+      clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _apptRepo = AppointmentRepository(
+      dioClient: _dioClient,
+      clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _emrRepo = EmrRepository(
+      dioClient: _dioClient,
+      clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _pharmacyRepo = PharmacyRepository(
+      dioClient: _dioClient,
+      clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _knowledgeRepo = KnowledgeRepository(
+      dioClient: _dioClient,
+      knowledgeDb: _knowledgeDb,
+      connectivity: _connectivity,
+    );
+    _aiRepo = AiRepository(
+      dioClient: _dioClient,
+      connectivity: _connectivity,
+    );
+    _syncRepo = SyncRepository(
+      dioClient: _dioClient,
+      clinicalDb: _clinicalDb,
+      secureStorage: _secureStorage,
+      connectivity: _connectivity,
+    );
+  }
+
+  void _toggleLanguage() {
+    setState(() => _lang = _lang == 'my' ? 'en' : 'my');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: _dioClient),
+        RepositoryProvider.value(value: _authRepo),
+        RepositoryProvider.value(value: _patientRepo),
+        RepositoryProvider.value(value: _apptRepo),
+        RepositoryProvider.value(value: _emrRepo),
+        RepositoryProvider.value(value: _pharmacyRepo),
+        RepositoryProvider.value(value: _knowledgeRepo),
+        RepositoryProvider.value(value: _aiRepo),
+        RepositoryProvider.value(value: _syncRepo),
+      ],
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            create: (_) => AuthBloc(authRepository: _authRepo)..add(const AuthSessionChecked()),
+          ),
+          BlocProvider(create: (_) => PatientBloc(patientRepository: _patientRepo)),
+          BlocProvider(create: (_) => AppointmentBloc(appointmentRepository: _apptRepo)),
+          BlocProvider(create: (_) => EncounterBloc(emrRepository: _emrRepo)),
+          BlocProvider(create: (_) => PrescriptionCubit(pharmacyRepository: _pharmacyRepo)),
+          BlocProvider(create: (_) => InventoryCubit(pharmacyRepository: _pharmacyRepo)),
+          BlocProvider(create: (_) => KnowledgeBloc(knowledgeRepository: _knowledgeRepo)),
+          BlocProvider(create: (_) => AiChatBloc(aiRepository: _aiRepo)),
+          BlocProvider(
+            create: (_) => SyncBloc(
+              syncRepository: _syncRepo,
+              knowledgeRepository: _knowledgeRepo,
+              connectivityService: _connectivity,
+            )..add(const SyncInitialized()),
+          ),
+        ],
+        child: MaterialApp(
+          title: 'Smart Clinic EMR & Knowledge Hub',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.clinicalTheme,
+          home: BlocBuilder<AuthBloc, AuthState>(
+            builder: (context, state) {
+              if (state is AuthInitial || state is AuthLoading) {
+                return const Scaffold(
+                  body: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (state is AuthAuthenticated) {
+                return RoleDashboardScreen(
+                  user: state.user,
+                  lang: _lang,
+                  onToggleLanguage: _toggleLanguage,
+                );
+              }
+              return LoginScreen(
+                lang: _lang,
+                onToggleLanguage: _toggleLanguage,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,39 @@
+name: smart_clinic_emr
+description: "Smart Clinic EMR, Tele-Health and Bilingual Medical Knowledge Hub (SC-EMR-SRS-003-MY)"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # BLoC / Cubit State Management (SRS 3.4.1)
+  flutter_bloc: ^9.1.1
+  equatable: ^2.0.7
+  # REST API Client & Connectivity
+  dio: ^5.8.0+1
+  connectivity_plus: ^6.1.3
+  # Encrypted Local EMR (SQLCipher) & Knowledge FTS5 SQLite
+  sqflite_sqlcipher: ^3.1.0+1
+  sqflite: ^2.4.2
+  flutter_secure_storage: ^9.2.4
+  # Utilities (UUIDv4, Intl, SHA-256, Local Paths)
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  crypto: ^3.0.6
+  path: ^1.9.1
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  bloc_test: ^10.0.0
+  mocktail: ^1.0.4
+  sqflite_common_ffi: ^2.3.5
+
+flutter:
+  uses-material-design: true
