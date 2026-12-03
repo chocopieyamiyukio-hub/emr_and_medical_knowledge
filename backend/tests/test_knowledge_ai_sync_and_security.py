@@ -6,6 +6,7 @@ import hashlib
 import json
 import time
 from datetime import timedelta
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -22,7 +23,7 @@ def _seed_published_article(
     title: str = "Fever Management and Hydration Guide",
     summary: str = "Evidence-based general advice for mild fever and hydration in adults.",
     overview: str = "Drink plenty of oral fluids, rest comfortably, and monitor temperature every 4 hours.",
-) -> dict[str, object]:
+) -> dict[str, Any]:
     cats = client.get("/api/v1/knowledge/categories").json()
     cat_id = cats[0]["id"]
     src = client.post(
