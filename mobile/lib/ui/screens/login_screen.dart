@@ -66,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final lang = widget.lang;
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppStrings.t(lang, 'app_title')),
+        title: const Text('Smart Clinic EMR'),
         actions: [
           TextButton.icon(
             onPressed: widget.onToggleLanguage,
@@ -103,7 +103,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             size: 48,
                             color: AppColors.clinicalPrimary,
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
+                          Text(
+                            AppStrings.t(lang, 'app_title'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.neutralSlate,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
                             _isRegisterMode
                                 ? AppStrings.t(lang, 'register_patient')

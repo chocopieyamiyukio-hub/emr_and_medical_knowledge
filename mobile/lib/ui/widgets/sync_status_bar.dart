@@ -44,73 +44,143 @@ class SyncStatusBar extends StatelessWidget {
                     ? Icons.sync
                     : Icons.cloud_done;
 
+        final isHealthyIdle = state.isOnline &&
+            state.pendingCount == 0 &&
+            state.conflictCount == 0 &&
+            state.failedCount == 0;
+
         return Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: isHealthyIdle ? 4 : 8,
+          ),
           decoration: BoxDecoration(
             color: bg,
             border: Border(bottom: BorderSide(color: fg.withValues(alpha: 0.3))),
           ),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: fg),
-                  const SizedBox(width: 6),
-                  Text(
-                    state.isOnline
-                        ? AppStrings.t(lang, 'online')
-                        : AppStrings.t(lang, 'offline'),
-                    style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  _StatChip(
-                    icon: Icons.hourglass_top,
-                    label: '${AppStrings.t(lang, 'pending_sync')}: ${state.pendingCount}',
-                    color: AppColors.pendingBlue,
-                  ),
-                  _StatChip(
-                    icon: Icons.check_circle_outline,
-                    label: '${AppStrings.t(lang, 'synced')}: ${state.syncedCount}',
-                    color: AppColors.onlineGreen,
-                  ),
-                  if (state.conflictCount > 0)
-                    ActionChip(
-                      avatar: const Icon(Icons.merge_type, size: 16, color: AppColors.dangerRed),
-                      label: Text(
-                        '${AppStrings.t(lang, 'sync_conflict')}: ${state.conflictCount}',
-                        style: const TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold),
+          child: isHealthyIdle
+              ? Row(
+                  children: [
+                    Icon(icon, size: 16, color: fg),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        state.syncedCount > 0
+                            ? '${AppStrings.t(lang, 'online_synced_compact')} (${state.syncedCount})'
+                            : AppStrings.t(lang, 'online_synced_compact'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      onPressed: onOpenConflicts,
                     ),
-                  if (state.failedCount > 0)
-                    _StatChip(
-                      icon: Icons.error_outline,
-                      label: '${AppStrings.t(lang, 'sync_failed')}: ${state.failedCount}',
-                      color: AppColors.dangerRed,
-                    ),
-                  if (state.isOnline)
-                    TextButton.icon(
-                      onPressed: state.isSyncing
+                    InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: state.isSyncing
                           ? null
                           : () => context.read<SyncBloc>().add(const SyncCycleTriggered()),
-                      icon: const Icon(Icons.sync, size: 16),
-                      label: Text(AppStrings.t(lang, 'sync_now')),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            state.isSyncing
+                                ? SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: fg,
+                                    ),
+                                  )
+                                : Icon(Icons.sync, size: 15, color: fg),
+                            const SizedBox(width: 4),
+                            Text(
+                              lang == 'my' ? 'Sync' : 'Sync',
+                              style: TextStyle(
+                                color: fg,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                )
+              : Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 6,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 18, color: fg),
+                        const SizedBox(width: 6),
+                        Text(
+                          state.isOnline
+                              ? AppStrings.t(lang, 'online')
+                              : AppStrings.t(lang, 'offline'),
+                          style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (state.pendingCount > 0)
+                          _StatChip(
+                            icon: Icons.hourglass_top,
+                            label: '${AppStrings.t(lang, 'pending_sync')}: ${state.pendingCount}',
+                            color: AppColors.pendingBlue,
+                          ),
+                        if (state.syncedCount > 0)
+                          _StatChip(
+                            icon: Icons.check_circle_outline,
+                            label: '${AppStrings.t(lang, 'synced')}: ${state.syncedCount}',
+                            color: AppColors.onlineGreen,
+                          ),
+                        if (state.conflictCount > 0)
+                          ActionChip(
+                            avatar: const Icon(Icons.merge_type, size: 16, color: AppColors.dangerRed),
+                            label: Text(
+                              '${AppStrings.t(lang, 'sync_conflict')}: ${state.conflictCount}',
+                              style: const TextStyle(color: AppColors.dangerRed, fontWeight: FontWeight.bold),
+                            ),
+                            onPressed: onOpenConflicts,
+                          ),
+                        if (state.failedCount > 0)
+                          _StatChip(
+                            icon: Icons.error_outline,
+                            label: '${AppStrings.t(lang, 'sync_failed')}: ${state.failedCount}',
+                            color: AppColors.dangerRed,
+                          ),
+                        if (state.isOnline)
+                          TextButton.icon(
+                            onPressed: state.isSyncing
+                                ? null
+                                : () => context.read<SyncBloc>().add(const SyncCycleTriggered()),
+                            icon: state.isSyncing
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.sync, size: 16),
+                            label: Text(AppStrings.t(lang, 'sync_now')),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
         );
       },
     );
