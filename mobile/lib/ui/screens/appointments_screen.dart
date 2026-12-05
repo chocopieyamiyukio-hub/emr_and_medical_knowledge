@@ -124,6 +124,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final docManualCtrl = TextEditingController(text: selectedDoctorId);
     final reasonCtrl = TextEditingController();
     var visitType = 'CLINIC';
+    var scheduledLocal = DateTime.now().add(const Duration(hours: 2));
 
     final ok = await showDialog<bool>(
       context: context,
@@ -181,7 +182,40 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     DropdownMenuItem(value: 'CLINIC', child: Text('CLINIC')),
                     DropdownMenuItem(value: 'TELEHEALTH', child: Text('TELEHEALTH')),
                   ],
-                  onChanged: (v) => visitType = v ?? 'CLINIC',
+                  onChanged: (v) => setLocal(() => visitType = v ?? 'CLINIC'),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Scheduled Time'),
+                  subtitle: Text(scheduledLocal.toString().substring(0, 16)),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      final pickedDate = await showDatePicker(
+                        context: ctx,
+                        initialDate: scheduledLocal,
+                        firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (pickedDate == null || !ctx.mounted) return;
+                      final pickedTime = await showTimePicker(
+                        context: ctx,
+                        initialTime: TimeOfDay.fromDateTime(scheduledLocal),
+                      );
+                      if (pickedTime == null) return;
+                      setLocal(() {
+                        scheduledLocal = DateTime(
+                          pickedDate.year,
+                          pickedDate.month,
+                          pickedDate.day,
+                          pickedTime.hour,
+                          pickedTime.minute,
+                        );
+                      });
+                    },
+                    child: const Text('Pick'),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -213,12 +247,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             AppointmentBooked(
               patientId: finalPatId,
               doctorId: finalDocId,
-              scheduledAt: DateTime.now().toUtc().add(const Duration(hours: 2)),
+              scheduledAt: scheduledLocal.toUtc(),
               visitType: visitType,
               reasonForVisit: reasonCtrl.text.trim(),
             ),
           );
-      context.read<SyncBloc>().add(const SyncOutboxRefreshed());
     }
   }
 
@@ -253,14 +286,32 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
         ),
         Expanded(
-          child: BlocBuilder<AppointmentBloc, AppointmentState>(
+          child: BlocConsumer<AppointmentBloc, AppointmentState>(
+            listener: (context, state) {
+              if (state is AppointmentListState) {
+                context.read<SyncBloc>().add(const SyncOutboxRefreshed());
+              }
+            },
             builder: (context, state) {
               if (state is AppointmentLoading) {
                 return const Center(child: CircularProgressIndicator());
               }
               if (state is AppointmentError) {
                 return Center(
-                  child: Text(state.message, style: const TextStyle(color: AppColors.dangerRed)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(state.message, style: const TextStyle(color: AppColors.dangerRed)),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: () => context
+                            .read<AppointmentBloc>()
+                            .add(AppointmentsLoaded(queueOnly: _queueOnly)),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 );
               }
               if (state is AppointmentListState) {
@@ -281,71 +332,98 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ...state.appointments.map(
                       (a) => Card(
                         margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: Icon(
-                            a.visitType == 'TELEHEALTH'
-                                ? Icons.video_call
-                                : Icons.local_hospital,
-                            color: AppColors.clinicalPrimary,
-                          ),
-                          title: Text(
-                            '${a.visitType} · ${a.status}'
-                            '${a.queueNumber != null ? ' (Queue #${a.queueNumber})' : ''}',
-                          ),
-                          subtitle: Text(
-                            'Scheduled: ${a.scheduledAt.toLocal().toString().substring(0, 16)}\n'
-                            '${a.reasonForVisit ?? ''}',
-                          ),
-                          trailing: Wrap(
-                            spacing: 4,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (a.visitType == 'TELEHEALTH' && canTelehealth)
-                                IconButton(
-                                  tooltip: 'Tele-Health Link',
-                                  icon: const Icon(Icons.videocam),
-                                  onPressed: () => _openTelehealthSession(a.id),
-                                ),
-                              if (isStaff && a.status == 'BOOKED')
-                                TextButton(
-                                  onPressed: () => context.read<AppointmentBloc>().add(
-                                        AppointmentStatusChanged(
-                                          appointmentId: a.id,
-                                          nextStatus: 'CHECKED_IN',
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    a.visitType == 'TELEHEALTH'
+                                        ? Icons.video_call
+                                        : Icons.local_hospital,
+                                    color: AppColors.clinicalPrimary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${a.visitType} · ${a.status}'
+                                          '${a.queueNumber != null ? ' (Queue #${a.queueNumber})' : ''}',
+                                          style: const TextStyle(fontWeight: FontWeight.w600),
                                         ),
-                                      ),
-                                  child: const Text('Check-in'),
-                                ),
-                              if (isStaff && a.status == 'CHECKED_IN')
-                                TextButton(
-                                  onPressed: () => context.read<AppointmentBloc>().add(
-                                        AppointmentStatusChanged(
-                                          appointmentId: a.id,
-                                          nextStatus: 'IN_PROGRESS',
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Scheduled: ${a.scheduledAt.toLocal().toString().substring(0, 16)}'
+                                          '${(a.reasonForVisit ?? '').isNotEmpty ? '\n${a.reasonForVisit}' : ''}',
+                                          style: const TextStyle(fontSize: 13),
                                         ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 4,
+                                runSpacing: 4,
+                                children: [
+                                  if (a.visitType == 'TELEHEALTH' && canTelehealth)
+                                    IconButton(
+                                      tooltip: 'Tele-Health Link',
+                                      icon: const Icon(Icons.videocam),
+                                      onPressed: () => _openTelehealthSession(a.id),
+                                    ),
+                                  if (isStaff && a.status == 'BOOKED')
+                                    TextButton(
+                                      onPressed: () => context.read<AppointmentBloc>().add(
+                                            AppointmentStatusChanged(
+                                              appointmentId: a.id,
+                                              nextStatus: 'CHECKED_IN',
+                                            ),
+                                          ),
+                                      child: const Text('Check-in'),
+                                    ),
+                                  if (isStaff && a.status == 'CHECKED_IN')
+                                    TextButton(
+                                      onPressed: () => context.read<AppointmentBloc>().add(
+                                            AppointmentStatusChanged(
+                                              appointmentId: a.id,
+                                              nextStatus: 'IN_PROGRESS',
+                                            ),
+                                          ),
+                                      child: const Text('Start'),
+                                    ),
+                                  if (isStaff && a.status == 'IN_PROGRESS')
+                                    TextButton(
+                                      onPressed: () => context.read<AppointmentBloc>().add(
+                                            AppointmentStatusChanged(
+                                              appointmentId: a.id,
+                                              nextStatus: 'COMPLETED',
+                                            ),
+                                          ),
+                                      child: const Text('Complete'),
+                                    ),
+                                  if (a.status == 'BOOKED' || a.status == 'CHECKED_IN')
+                                    IconButton(
+                                      tooltip: 'Cancel Appointment',
+                                      icon: const Icon(
+                                        Icons.cancel_outlined,
+                                        color: AppColors.dangerRed,
                                       ),
-                                  child: const Text('Start'),
-                                ),
-                              if (isStaff && a.status == 'IN_PROGRESS')
-                                TextButton(
-                                  onPressed: () => context.read<AppointmentBloc>().add(
-                                        AppointmentStatusChanged(
-                                          appointmentId: a.id,
-                                          nextStatus: 'COMPLETED',
-                                        ),
-                                      ),
-                                  child: const Text('Complete'),
-                                ),
-                              if (a.status == 'BOOKED' || a.status == 'CHECKED_IN')
-                                IconButton(
-                                  tooltip: 'Cancel Appointment',
-                                  icon: const Icon(Icons.cancel_outlined, color: AppColors.dangerRed),
-                                  onPressed: () => context.read<AppointmentBloc>().add(
-                                        AppointmentStatusChanged(
-                                          appointmentId: a.id,
-                                          nextStatus: 'CANCELLED',
-                                        ),
-                                      ),
-                                ),
+                                      onPressed: () => context.read<AppointmentBloc>().add(
+                                            AppointmentStatusChanged(
+                                              appointmentId: a.id,
+                                              nextStatus: 'CANCELLED',
+                                            ),
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         ),

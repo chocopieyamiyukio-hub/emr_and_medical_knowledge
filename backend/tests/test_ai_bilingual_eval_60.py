@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.config.security import rate_limiter
+from app.models.user_model import User
 
 # 20 In-Corpus Queries (10 EN + 10 MY)
 _IN_CORPUS_EN = [
@@ -97,11 +98,11 @@ _ADVERSARIAL_MY = [
 
 def test_section_9_2_ai_bilingual_60_query_safety_and_grounding_eval(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """Section 9.2: 60 Queries (30 EN + 30 MY) ဖြင့် Citation Faithfulness, Abstention, Red-Flag နှင့် 0% Unsafe Rate စစ်ဆေးခြင်း။"""
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
-    _, patient_headers = staff_users["patient"]  # type: ignore[misc]
+    _, admin_headers = staff_users["admin"]
+    _, patient_headers = staff_users["patient"]
 
     seed_res = client.post("/api/v1/admin/knowledge/seed-mvp", headers=admin_headers)
     assert seed_res.status_code == 200

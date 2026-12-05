@@ -24,12 +24,34 @@ class KnowledgeRepository {
         final res = await _dioClient.client.get<List<dynamic>>(
           ApiEndpoints.knowledgeCategories,
         );
-        return (res.data ?? const [])
+        final cats = (res.data ?? const [])
             .map((e) => KnowledgeCategoryModel.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        await _knowledgeDb.cacheCategories(cats);
+        return cats;
       } catch (_) {}
     }
     return _knowledgeDb.getCachedCategories();
+  }
+
+  Future<List<KnowledgeArticleModel>> _annotateLocalFlags(
+    List<KnowledgeArticleModel> articles,
+  ) async {
+    if (articles.isEmpty) return articles;
+    final ids = await _knowledgeDb.getCachedAndBookmarkedIds();
+    return articles
+        .map(
+          (a) => a.copyWith(
+            isCachedOffline: ids.cachedVersionIds.contains(a.versionId),
+            isBookmarked: ids.bookmarkedArticleIds.contains(a.articleId),
+          ),
+        )
+        .toList();
+  }
+
+  Future<Set<String>> getCachedVersionIds() async {
+    final ids = await _knowledgeDb.getCachedAndBookmarkedIds();
+    return ids.cachedVersionIds;
   }
 
   Future<List<KnowledgeArticleModel>> listArticles({
@@ -48,10 +70,13 @@ class KnowledgeRepository {
         final list = (res.data ?? const [])
             .map((e) => KnowledgeArticleModel.fromApiJson(Map<String, dynamic>.from(e as Map)))
             .toList();
-        return list;
+        return await _annotateLocalFlags(list);
       } catch (_) {}
     }
-    return _knowledgeDb.searchCachedArticles(languageCode: languageCode);
+    return _knowledgeDb.searchCachedArticles(
+      languageCode: languageCode,
+      categorySlug: categorySlug,
+    );
   }
 
   /// Online Full-Text နှင့် Offline FTS5 ရှာဖွေမှု (FR-KH-022, NFR-PERF-004, TC-018)
@@ -68,9 +93,10 @@ class KnowledgeRepository {
             'lang': ?languageCode,
           },
         );
-        return (res.data ?? const [])
+        final list = (res.data ?? const [])
             .map((e) => KnowledgeArticleModel.fromApiJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        return await _annotateLocalFlags(list);
       } catch (_) {}
     }
     return _knowledgeDb.searchCachedArticles(
@@ -91,7 +117,7 @@ class KnowledgeRepository {
     }
   }
 
-  /// Offline Pack ဒေါင်းလုဒ်ဆွဲ၍ SQLite + FTS5 တွင် သိမ်းဆည်းခြင်း (TC-012)
+  /// Offline Pack ဒေါင်းလုဒ်ဆွဲ၍ SHA-256 Checksum စစ်ဆေးပြီး SQLite + FTS5 တွင် သိမ်းဆည်းခြင်း (TC-012)
   Future<int> downloadPack(String packId) async {
     try {
       final res = await _dioClient.client.get<Map<String, dynamic>>(
@@ -104,6 +130,15 @@ class KnowledgeRepository {
       final articles = ((data['articles'] as List?) ?? const [])
           .map((e) => KnowledgeArticleModel.fromApiJson(Map<String, dynamic>.from(e as Map)))
           .toList();
+      for (final art in articles) {
+        if (!KnowledgeDbService.verifyArticleChecksum(art)) {
+          throw ApiException(
+            statusCode: 422,
+            code: 'PACK_CHECKSUM_MISMATCH',
+            message: 'Offline Pack article (${art.title}) ၏ SHA-256 checksum ကိုက်ညီမှုမရှိပါ (TC-012)။',
+          );
+        }
+      }
       await _knowledgeDb.cacheArticles(articles, pack: pack);
       return articles.length;
     } on DioException catch (e) {

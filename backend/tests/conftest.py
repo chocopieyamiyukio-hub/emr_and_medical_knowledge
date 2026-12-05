@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Generator
 from pathlib import Path
-from typing import Any
+from typing import Protocol
 from uuid import UUID
 
 import pytest
@@ -64,8 +64,22 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     app.dependency_overrides.clear()
 
 
+class CreateUserFn(Protocol):
+    """Typed callable protocol for the `create_user` pytest fixture."""
+
+    def __call__(
+        self,
+        email: str,
+        roles: list[str],
+        permissions: list[str] | None = None,
+        password: str = ...,
+        full_name: str = ...,
+        is_active: bool = ...,
+    ) -> tuple[User, dict[str, str]]: ...
+
+
 @pytest.fixture()
-def create_user(db_session: Session) -> Any:
+def create_user(db_session: Session) -> CreateUserFn:
     """Test User, Roles နှင့် PBAC Permissions ဖန်တီးပေးသည့် Helper Fixture။"""
     roles_map = ensure_roles_seeded(db_session)
 
@@ -101,7 +115,7 @@ def create_user(db_session: Session) -> Any:
 
 
 @pytest.fixture()
-def staff_users(create_user: Any) -> dict[str, tuple[User, dict[str, str]]]:
+def staff_users(create_user: CreateUserFn) -> dict[str, tuple[User, dict[str, str]]]:
     """Role စုံလင်သော Default Users များ ဖန်တီးပေးသည့် Fixture။"""
     return {
         "admin": create_user("admin@clinic.mm", [ROLE_ADMIN], full_name="Clinic Admin"),

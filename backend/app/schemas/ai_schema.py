@@ -6,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from app.schemas import ResponseSchema, StrictInputSchema, normalize_nfc
 
@@ -14,8 +14,21 @@ from app.schemas import ResponseSchema, StrictInputSchema, normalize_nfc
 class AIAskRequest(StrictInputSchema):
     """AI Health Information Assistant မေးခွန်း Request (FR-AI-001, FR-AI-010)။"""
 
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {
+                "question": "What are common diseases?",
+                "language_code": "en",
+            }
+        },
+    )
+
     question: str = Field(..., min_length=2, max_length=2000)
-    conversation_id: UUID | None = None
+    conversation_id: UUID | None = Field(
+        default=None,
+        description="Omit this field to start a new conversation.",
+    )
     language_code: str | None = Field(default=None, pattern=r"^(en|my)$")
 
     @field_validator("question")

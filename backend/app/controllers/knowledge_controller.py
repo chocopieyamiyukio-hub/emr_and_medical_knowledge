@@ -99,8 +99,26 @@ def _compute_version_hash(title: str, summary: str, body_json: dict[str, Any]) -
         {"title": title, "summary": summary, "body_json": body_json},
         ensure_ascii=False,
         sort_keys=True,
+        separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _serialize_pack_payload(versions: list[KnowledgeVersion]) -> bytes:
+    """Offline Pack Checksum နှင့် Size တွက်ချက်ရန် Canonical JSON Byte Serializer။"""
+    return json.dumps(
+        [
+            {
+                "version_id": str(v.id),
+                "content_hash": v.content_hash,
+                "body_json": v.body_json,
+            }
+            for v in sorted(versions, key=lambda x: str(x.id))
+        ],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
 
 
 def _build_chunks_from_body(
@@ -326,6 +344,25 @@ def update_article_or_add_language(
             next_review_due=payload.next_review_due,
         )
         db.add(version)
+
+    translation = db.scalar(
+        select(KnowledgeTranslation).where(
+            KnowledgeTranslation.article_id == article.id,
+            KnowledgeTranslation.language_code == payload.language_code,
+        )
+    )
+    if translation is None:
+        db.add(
+            KnowledgeTranslation(
+                article_id=article.id,
+                language_code=payload.language_code,
+                title=payload.title,
+                summary=payload.summary,
+            )
+        )
+    else:
+        translation.title = payload.title
+        translation.summary = payload.summary
 
     db.commit()
     db.refresh(version)
@@ -787,7 +824,12 @@ def get_knowledge_sync_delta(
         detail: ArticleDetailResponse | None = None
         if ev.event_type in ("PUBLISHED", "UPDATED"):
             ver = db.get(KnowledgeVersion, ev.version_id)
-            if ver is not None and ver.status == "PUBLISHED" and ver.withdrawn_at is None:
+            if (
+                ver is not None
+                and ver.is_current_published
+                and ver.status == "PUBLISHED"
+                and ver.withdrawn_at is None
+            ):
                 detail = _to_article_detail(ver)
         events.append(
             KnowledgeSyncDeltaItem(
@@ -817,33 +859,25 @@ def create_knowledge_pack(
     if not (actor.has_role(ROLE_ADMIN) or actor.has_permission(PERM_CONTENT_PUBLISH)):
         raise AppError(status_code=403, code="FORBIDDEN", message="Pack ဖန်တီးခွင့်မရှိပါ။")
 
-    versions = db.scalars(
-        select(KnowledgeVersion).where(
-            KnowledgeVersion.id.in_(payload.version_ids),
-            KnowledgeVersion.status == "PUBLISHED",
-            KnowledgeVersion.is_current_published.is_(True),
-            KnowledgeVersion.withdrawn_at.is_(None),
-        )
-    ).all()
-    if len(versions) != len(payload.version_ids):
+    unique_version_ids = list(dict.fromkeys(payload.version_ids))
+    versions = list(
+        db.scalars(
+            select(KnowledgeVersion).where(
+                KnowledgeVersion.id.in_(unique_version_ids),
+                KnowledgeVersion.status == "PUBLISHED",
+                KnowledgeVersion.is_current_published.is_(True),
+                KnowledgeVersion.withdrawn_at.is_(None),
+            )
+        ).all()
+    )
+    if len(versions) != len(unique_version_ids):
         raise AppError(
             status_code=422,
             code="UNPUBLISHED_VERSION_IN_PACK",
             message="PUBLISHED ဖြစ်ပြီး Withdraw မလုပ်ထားသော Version များကိုသာ Pack ထဲထည့်နိုင်ပါသည်။",
         )
 
-    serialized = json.dumps(
-        [
-            {
-                "version_id": str(v.id),
-                "content_hash": v.content_hash,
-                "body_json": v.body_json,
-            }
-            for v in sorted(versions, key=lambda x: str(x.id))
-        ],
-        ensure_ascii=False,
-        sort_keys=True,
-    ).encode("utf-8")
+    serialized = _serialize_pack_payload(versions)
     size_bytes = len(serialized)
     max_bytes = settings.knowledge_offline_cap_mb * 1024 * 1024
     if size_bytes > max_bytes:
@@ -1097,12 +1131,33 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
         db.add(src)
         db.flush()
 
+    # User-provided reference link. Keep this as link-only until its contents,
+    # provenance, licensing, and medical review status have been verified.
+    shared_chat_source = db.scalar(
+        select(KnowledgeSource).where(
+            KnowledgeSource.source_url
+            == "https://chatgpt.com/s/t_6b13adccb4dc819190d7ce069697249a"
+        )
+    )
+    if shared_chat_source is None:
+        db.add(
+            KnowledgeSource(
+                organization="User-provided reference",
+                title="Medical Knowledge Shared Chat",
+                source_url="https://chatgpt.com/s/t_6b13adccb4dc819190d7ce069697249a",
+                license_code="UNKNOWN",
+                reuse_status="LINK_ONLY",
+                attribution_text="User-provided shared chat link; verify content and licensing before reuse.",
+            )
+        )
+        db.flush()
+
     embedder = get_embedding_provider()
     is_pg = db.bind is not None and db.bind.dialect.name == "postgresql"
     now = datetime.now(UTC)
     created_versions = 0
-    en_ver_ids: list[UUID] = []
-    my_ver_ids: list[UUID] = []
+    en_versions: list[KnowledgeVersion] = []
+    my_versions: list[KnowledgeVersion] = []
 
     for item in THESIS_MVP_ARTICLES:
         art = db.scalar(
@@ -1128,7 +1183,7 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
                 )
             )
             if existing_ver is not None:
-                (en_ver_ids if lang == "en" else my_ver_ids).append(existing_ver.id)
+                (en_versions if lang == "en" else my_versions).append(existing_ver)
                 continue
 
             title = item[f"title_{lang}"]
@@ -1195,26 +1250,26 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
                 )
             )
             created_versions += 1
-            (en_ver_ids if lang == "en" else my_ver_ids).append(ver.id)
+            (en_versions if lang == "en" else my_versions).append(ver)
 
-    for pack_name, lang, v_ids in [
-        ("Primary Care Knowledge Pack (English)", "en", en_ver_ids),
-        ("အခြေခံကျန်းမာရေးပညာပေး Pack (မြန်မာ)", "my", my_ver_ids),
+    for pack_name, lang, v_objs in [
+        ("Primary Care Knowledge Pack (English)", "en", en_versions),
+        ("အခြေခံကျန်းမာရေးပညာပေး Pack (မြန်မာ)", "my", my_versions),
     ]:
-        if v_ids and db.scalar(select(KnowledgePack).where(KnowledgePack.name == pack_name)) is None:
-            raw = json.dumps([str(v) for v in v_ids]).encode("utf-8")
+        if v_objs and db.scalar(select(KnowledgePack).where(KnowledgePack.name == pack_name)) is None:
+            raw = _serialize_pack_payload(v_objs)
             pack = KnowledgePack(
                 name=pack_name,
                 description="Verified Primary Healthcare Offline Pack",
                 language_code=lang,
                 content_hash=hashlib.sha256(raw).hexdigest(),
-                size_bytes=len(raw) * 12,
+                size_bytes=len(raw),
                 version_tag="1.0.0",
             )
             db.add(pack)
             db.flush()
-            for vid in v_ids:
-                db.add(KnowledgePackVersion(pack_id=pack.id, version_id=vid))
+            for v_obj in v_objs:
+                db.add(KnowledgePackVersion(pack_id=pack.id, version_id=v_obj.id))
 
     db.commit()
     return {"created_versions": created_versions, "total_mvp_articles": len(THESIS_MVP_ARTICLES)}

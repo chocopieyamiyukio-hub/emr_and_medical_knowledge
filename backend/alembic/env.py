@@ -2,14 +2,13 @@
 
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
-
-from app.config.database import Base
-from app.config.settings import settings
 
 # Models အားလုံးကို Alembic autogenerate နှင့် metadata မှတ်မိစေရန် Import ပြုလုပ်ခြင်း
 import app.models  # noqa: F401
+from alembic import context
+from app.config.database import Base
+from app.config.settings import settings
 
 config = context.config
 if config.config_file_name is not None:

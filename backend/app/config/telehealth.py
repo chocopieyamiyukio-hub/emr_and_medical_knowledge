@@ -223,8 +223,6 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 for c in chunks
                 if str(c.chunk_id) in text_out
             ]
-            if not cited:
-                cited = [chunks[0].chunk_id]
             return text_out, cited
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             # External LLM outage ဖြစ်ပါက Service Unavailable / Fallback signal ပေးနိုင်ရန် error တင်သည်

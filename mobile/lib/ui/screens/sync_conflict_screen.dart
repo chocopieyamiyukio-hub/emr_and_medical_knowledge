@@ -19,7 +19,9 @@ class SyncConflictScreen extends StatelessWidget {
       appBar: AppBar(title: Text(AppStrings.t(lang, 'sync_conflict'))),
       body: BlocBuilder<SyncBloc, SyncState>(
         builder: (context, state) {
-          if (state.conflicts.isEmpty && state.failedItems.isEmpty) {
+          if (state.conflicts.isEmpty &&
+              state.failedItems.isEmpty &&
+              state.lastError == null) {
             return const Center(
               child: Text('Sync Conflict သို့မဟုတ် Failed items မရှိပါ။'),
             );
@@ -28,6 +30,16 @@ class SyncConflictScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (state.lastError != null)
+                Card(
+                  color: AppColors.dangerBg,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded, color: AppColors.dangerRed),
+                    title: const Text('Sync Error'),
+                    subtitle: Text(state.lastError!),
+                  ),
+                ),
               ...state.conflicts.map((item) {
                 final serverSnap = item.decodedServerSnapshot ?? const {};
                 final serverVersion = (serverSnap['version'] as int?) ?? (item.baseVersion + 1);
@@ -42,9 +54,11 @@ class SyncConflictScreen extends StatelessWidget {
                           children: [
                             const Icon(Icons.merge_type, color: AppColors.dangerRed),
                             const SizedBox(width: 8),
-                            Text(
-                              '${item.entityType} (${item.entityId.substring(0, 8)})',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            Expanded(
+                              child: Text(
+                                '${item.entityType} (${AppStrings.shortId(item.entityId)})',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ],
                         ),

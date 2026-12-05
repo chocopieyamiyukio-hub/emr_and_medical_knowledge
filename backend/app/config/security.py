@@ -212,7 +212,7 @@ _SENSITIVE_PATTERNS = [
     (re.compile(r"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*", re.IGNORECASE), r"\1[REDACTED]"),
     (
         re.compile(
-            r'("(?:password|password_hash|refresh_token|access_token|secret|token)"\s*:\s*")[^"]+(")',
+            r'(["\']?(?:password|password_hash|refresh_token|access_token|secret|token)["\']?\s*[:=]\s*["\']?)[^"\'\s,}]+(["\']?)',
             re.IGNORECASE,
         ),
         r"\1[REDACTED]\2",
@@ -235,6 +235,17 @@ class SensitiveDataLoggingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.msg, str):
             record.msg = scrub_sensitive_data(record.msg)
+        if record.args:
+            if isinstance(record.args, dict):
+                record.args = {
+                    k: scrub_sensitive_data(v) if isinstance(v, str) else v
+                    for k, v in record.args.items()
+                }
+            elif isinstance(record.args, tuple):
+                record.args = tuple(
+                    scrub_sensitive_data(a) if isinstance(a, str) else a
+                    for a in record.args
+                )
         return True
 
 

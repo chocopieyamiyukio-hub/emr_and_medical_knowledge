@@ -175,6 +175,8 @@ class PatientModel extends Equatable {
         'blood_type': bloodType,
         'version': version,
         'is_deleted': isDeleted,
+        if (allergies.isNotEmpty)
+          'allergies': allergies.map((a) => a.toJson()).toList(),
       };
 
   @override

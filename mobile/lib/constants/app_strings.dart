@@ -124,4 +124,23 @@ class AppStrings {
     'save_offline_draft': 'Save Offline Draft',
     'duplicate_warning': 'Potential duplicate patient detected — no silent auto-merge performed.',
   };
+
+  /// Validates strict calendar `YYYY-MM-DD` dates without silent overflow (e.g. `2025-02-30`).
+  static bool isValidIsoDate(String? input) {
+    final trimmed = input?.trim() ?? '';
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(trimmed)) return false;
+    final parts = trimmed.split('-');
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return false;
+    final dt = DateTime.tryParse(trimmed);
+    return dt != null && dt.year == y && dt.month == m && dt.day == d;
+  }
+
+  /// Safe short prefix helper for UUIDs or entity identifiers.
+  static String shortId(String id, [int length = 8]) {
+    if (id.length <= length) return id;
+    return id.substring(0, length);
+  }
 }

@@ -26,9 +26,11 @@ class EmrRepository {
         final res = await _dioClient.client.get<List<dynamic>>(
           ApiEndpoints.patientEncounters(patientId),
         );
-        return (res.data ?? const [])
+        final list = (res.data ?? const [])
             .map((e) => EncounterModel.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        await _clinicalDb.cacheServerEncounters(list);
+        return list;
       } on DioException catch (e) {
         if (e.response?.statusCode == 403) throw _dioClient.parseError(e);
       }
@@ -55,7 +57,9 @@ class EmrRepository {
             'chief_complaint': chiefComplaint.trim(),
           },
         );
-        return EncounterModel.fromJson(res.data!);
+        final created = EncounterModel.fromJson(res.data!);
+        await _clinicalDb.cacheServerEncounters([created]);
+        return created;
       } on DioException catch (e) {
         if (e.response?.statusCode != null &&
             e.response!.statusCode! >= 400 &&
@@ -109,7 +113,9 @@ class EmrRepository {
           ApiEndpoints.encounterVitals(encounterId),
           data: payload,
         );
-        return EncounterModel.fromJson(res.data!);
+        final created = EncounterModel.fromJson(res.data!);
+        await _clinicalDb.cacheServerEncounters([created]);
+        return created;
       } on DioException catch (e) {
         if (e.response?.statusCode != null &&
             e.response!.statusCode! >= 400 &&
@@ -148,7 +154,9 @@ class EmrRepository {
         ApiEndpoints.encounterNotes(encounterId),
         data: {'note_type': noteType, 'content': content.trim()},
       );
-      return EncounterModel.fromJson(res.data!);
+      final updated = EncounterModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerEncounters([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
@@ -177,7 +185,9 @@ class EmrRepository {
           'finalize': finalize,
         },
       );
-      return EncounterModel.fromJson(res.data!);
+      final updated = EncounterModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerEncounters([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
@@ -202,7 +212,9 @@ class EmrRepository {
             'treatment_plan': treatmentPlan,
         },
       );
-      return EncounterModel.fromJson(res.data!);
+      final updated = EncounterModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerEncounters([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../constants/api_endpoints.dart';
 import '../../constants/app_colors.dart';
+import '../../constants/app_strings.dart';
 import '../../logic/pharmacy/inventory_cubit.dart';
 import '../../logic/pharmacy/inventory_state.dart';
 import '../../models/medicine_model.dart';
@@ -45,55 +46,87 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
     final initQtyCtrl = TextEditingController(text: '0');
     final batchCtrl = TextEditingController();
     final expCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add Medicine to Catalog (Admin)'),
         content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Brand / Display Name *')),
-              TextField(controller: genericCtrl, decoration: const InputDecoration(labelText: 'Generic Name *')),
-              TextField(controller: strengthCtrl, decoration: const InputDecoration(labelText: 'Strength * (e.g. 500mg)')),
-              TextField(controller: formCtrl, decoration: const InputDecoration(labelText: 'Formulation * (e.g. Tablet)')),
-              TextField(controller: unitCtrl, decoration: const InputDecoration(labelText: 'Dispense Unit *')),
-              TextField(
-                controller: priceCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Unit Price (NUMERIC 12,2)'),
-              ),
-              TextField(
-                controller: reorderCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Reorder Level'),
-              ),
-              TextField(
-                controller: initQtyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Initial Stock Qty'),
-              ),
-              TextField(
-                controller: batchCtrl,
-                decoration: const InputDecoration(labelText: 'Initial Batch Number (Optional)'),
-              ),
-              TextField(
-                controller: expCtrl,
-                decoration: const InputDecoration(labelText: 'Expiry YYYY-MM-DD (Optional)'),
-              ),
-            ],
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Brand / Display Name *'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                TextFormField(
+                  controller: genericCtrl,
+                  decoration: const InputDecoration(labelText: 'Generic Name *'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                TextFormField(
+                  controller: strengthCtrl,
+                  decoration: const InputDecoration(labelText: 'Strength * (e.g. 500mg)'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                TextFormField(
+                  controller: formCtrl,
+                  decoration: const InputDecoration(labelText: 'Formulation * (e.g. Tablet)'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                TextFormField(
+                  controller: unitCtrl,
+                  decoration: const InputDecoration(labelText: 'Dispense Unit *'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                TextFormField(
+                  controller: priceCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Unit Price (NUMERIC 12,2)'),
+                ),
+                TextFormField(
+                  controller: reorderCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Reorder Level'),
+                ),
+                TextFormField(
+                  controller: initQtyCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Initial Stock Qty'),
+                ),
+                TextFormField(
+                  controller: batchCtrl,
+                  decoration: const InputDecoration(labelText: 'Initial Batch Number (Optional)'),
+                ),
+                TextFormField(
+                  controller: expCtrl,
+                  decoration: const InputDecoration(labelText: 'Expiry YYYY-MM-DD (Optional)'),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null;
+                    return AppStrings.isValidIsoDate(v) ? null : 'YYYY-MM-DD ပုံစံထည့်ပါ';
+                  },
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create Medicine')),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Create Medicine'),
+          ),
         ],
       ),
     );
 
     if (ok != true || !mounted) return;
-    if (nameCtrl.text.trim().isEmpty || genericCtrl.text.trim().isEmpty) return;
 
     final dioClient = context.read<DioClientService>();
     final messenger = ScaffoldMessenger.of(context);
@@ -215,6 +248,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
   }
 
   Future<void> _restockDialog(String medicineId, String medicineName) async {
+    final formKey = GlobalKey<FormState>();
     final batchCtrl = TextEditingController(text: 'BATCH-2027');
     final expCtrl = TextEditingController(text: '2027-12-31');
     final qtyCtrl = TextEditingController(text: '50');
@@ -222,21 +256,42 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Restock: $medicineName'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: batchCtrl, decoration: const InputDecoration(labelText: 'Batch Number')),
-            TextField(controller: expCtrl, decoration: const InputDecoration(labelText: 'Expiry (YYYY-MM-DD)')),
-            TextField(
-              controller: qtyCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Quantity'),
-            ),
-          ],
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: batchCtrl,
+                decoration: const InputDecoration(labelText: 'Batch Number'),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Batch Number ထည့်ပါ' : null,
+              ),
+              TextFormField(
+                controller: expCtrl,
+                decoration: const InputDecoration(labelText: 'Expiry (YYYY-MM-DD)'),
+                validator: (v) =>
+                    !AppStrings.isValidIsoDate(v) ? 'YYYY-MM-DD ပုံစံမှန်ကန်စွာ ထည့်ပါ' : null,
+              ),
+              TextFormField(
+                controller: qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Quantity (>0)'),
+                validator: (v) {
+                  final q = int.tryParse(v?.trim() ?? '');
+                  return (q == null || q <= 0) ? '0 ထက်ကြီးသော အရေအတွက်ထည့်ပါ' : null;
+                },
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restock')),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Restock'),
+          ),
         ],
       ),
     );
@@ -245,7 +300,8 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
             medicineId: medicineId,
             batchNumber: batchCtrl.text.trim(),
             expiryDate: expCtrl.text.trim(),
-            quantity: int.tryParse(qtyCtrl.text) ?? 10,
+            quantity: int.parse(qtyCtrl.text.trim()),
+            lowStockOnly: _lowStockOnly,
           );
     }
   }

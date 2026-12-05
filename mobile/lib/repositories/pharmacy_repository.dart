@@ -37,20 +37,33 @@ class PharmacyRepository {
         if (e.response?.statusCode == 403) throw _dioClient.parseError(e);
       }
     }
-    return _clinicalDb.getLocalMedicines();
+    final local = await _clinicalDb.getLocalMedicines();
+    if (!lowStockOnly) return local;
+    return local.where((m) => m.lowStockAlert || m.stockQty <= m.reorderLevel).toList();
+  }
+
+  Future<List<PrescriptionModel>> listLocalPatientPrescriptions(String patientId) {
+    return _clinicalDb.getLocalPrescriptions(patientId);
   }
 
   Future<List<PrescriptionModel>> listPatientPrescriptions(String patientId) async {
-    try {
-      final res = await _dioClient.client.get<List<dynamic>>(
-        ApiEndpoints.patientPrescriptions(patientId),
-      );
-      return (res.data ?? const [])
-          .map((e) => PrescriptionModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    } on DioException catch (e) {
-      throw _dioClient.parseError(e);
+    if (await _connectivity.isOnline()) {
+      try {
+        final res = await _dioClient.client.get<List<dynamic>>(
+          ApiEndpoints.patientPrescriptions(patientId),
+        );
+        final list = (res.data ?? const [])
+            .map((e) => PrescriptionModel.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+        await _clinicalDb.cacheServerPrescriptions(list);
+        return list;
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 403 || e.response?.statusCode == 404) {
+          throw _dioClient.parseError(e);
+        }
+      }
     }
+    return _clinicalDb.getLocalPrescriptions(patientId);
   }
 
   /// Offline တွင် DRAFT / PENDING_SYNC အဖြစ်သာ သိမ်းပြီး Stock မနှုတ်ပါ (FR-RX-008)
@@ -76,7 +89,9 @@ class PharmacyRepository {
             'authorize_immediately': authorizeImmediately,
           },
         );
-        return PrescriptionModel.fromJson(res.data!);
+        final created = PrescriptionModel.fromJson(res.data!);
+        await _clinicalDb.cacheServerPrescriptions([created]);
+        return created;
       } on DioException catch (e) {
         if (e.response?.statusCode != null &&
             e.response!.statusCode! >= 400 &&
@@ -105,7 +120,9 @@ class PharmacyRepository {
       final res = await _dioClient.client.post<Map<String, dynamic>>(
         ApiEndpoints.prescriptionAuthorize(prescriptionId),
       );
-      return PrescriptionModel.fromJson(res.data!);
+      final updated = PrescriptionModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPrescriptions([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
@@ -125,7 +142,9 @@ class PharmacyRepository {
         ApiEndpoints.dispensing,
         data: {'prescription_id': prescriptionId},
       );
-      return PrescriptionModel.fromJson(res.data!);
+      final updated = PrescriptionModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPrescriptions([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
@@ -137,7 +156,9 @@ class PharmacyRepository {
         ApiEndpoints.prescriptionVoid(prescriptionId),
         data: {'reason': reason},
       );
-      return PrescriptionModel.fromJson(res.data!);
+      final updated = PrescriptionModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPrescriptions([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }

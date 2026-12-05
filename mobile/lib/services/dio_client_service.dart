@@ -56,8 +56,12 @@ class DioClientService {
             if (refreshed) {
               final token = await _secureStorage.getAccessToken();
               error.requestOptions.headers['Authorization'] = 'Bearer $token';
-              final retryRes = await _dio.fetch<dynamic>(error.requestOptions);
-              handler.resolve(retryRes);
+              try {
+                final retryRes = await _dio.fetch<dynamic>(error.requestOptions);
+                handler.resolve(retryRes);
+              } on DioException catch (retryErr) {
+                handler.next(retryErr);
+              }
               return;
             }
           }
@@ -69,9 +73,12 @@ class DioClientService {
 
   final SecureStorageService _secureStorage;
   final Dio _dio;
+  final StreamController<void> _sessionExpiredController =
+      StreamController<void>.broadcast();
   Completer<bool>? _refreshCompleter;
 
   Dio get client => _dio;
+  Stream<void> get onSessionExpired => _sessionExpiredController.stream;
 
   Future<bool> _tryRefreshTokens() async {
     if (_refreshCompleter != null) {
@@ -81,6 +88,8 @@ class DioClientService {
     try {
       final refreshToken = await _secureStorage.getRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) {
+        await _secureStorage.clearSession();
+        _sessionExpiredController.add(null);
         _refreshCompleter!.complete(false);
         return false;
       }
@@ -100,10 +109,13 @@ class DioClientService {
         _refreshCompleter!.complete(true);
         return true;
       }
+      await _secureStorage.clearSession();
+      _sessionExpiredController.add(null);
       _refreshCompleter!.complete(false);
       return false;
     } catch (_) {
       await _secureStorage.clearSession();
+      _sessionExpiredController.add(null);
       _refreshCompleter!.complete(false);
       return false;
     } finally {

@@ -156,6 +156,7 @@ def _hybrid_retrieve_chunks(
         return []
 
     is_pg = db.bind is not None and db.bind.dialect.name == "postgresql"
+    has_qvec = any(v != 0.0 for v in q_vec)
     pg_kw_scores: dict[UUID, float] = {}
     pg_vec_scores: dict[UUID, float] = {}
     if is_pg:
@@ -168,7 +169,10 @@ def _hybrid_retrieve_chunks(
                            similarity(kc.chunk_text, :q),
                            ts_rank(COALESCE(kc.fts_vector, to_tsvector('simple', kc.chunk_text)), plainto_tsquery('simple', :q))
                        ) AS kw_score,
-                       1.0 - (kc.embedding <=> CAST(:qvec AS vector)) AS vec_score
+                       CASE WHEN :has_qvec AND kc.embedding IS NOT NULL
+                            THEN COALESCE(1.0 - (kc.embedding <=> CAST(:qvec AS vector)), 0.0)
+                            ELSE 0.0
+                       END AS vec_score
                 FROM knowledge_chunks kc
                 JOIN knowledge_versions kv ON kv.id = kc.version_id
                 WHERE kc.is_active = true
@@ -177,11 +181,13 @@ def _hybrid_retrieve_chunks(
                   AND kv.withdrawn_at IS NULL
                 """
             ),
-            {"q": question, "qvec": str(q_vec)},
+            {"q": question, "qvec": str(q_vec), "has_qvec": has_qvec},
         ).all()
         for r in pg_rows:
-            pg_kw_scores[UUID(str(r[0]))] = float(r[1] or 0.0)
-            pg_vec_scores[UUID(str(r[0]))] = float(r[2] or 0.0)
+            kw_val = float(r[1] or 0.0)
+            vec_val = float(r[2] or 0.0)
+            pg_kw_scores[UUID(str(r[0]))] = 0.0 if math.isnan(kw_val) else kw_val
+            pg_vec_scores[UUID(str(r[0]))] = 0.0 if math.isnan(vec_val) else vec_val
 
     scored_candidates: list[tuple[KnowledgeChunk, KnowledgeVersion, KnowledgeSource, float, float]] = []
     for chunk, version, _article, source in rows:
@@ -275,7 +281,6 @@ def ask_ai_assistant(
         max_attempts=settings.ai_rate_limit_max_requests,
         window_seconds=settings.ai_rate_limit_window_seconds,
     )
-    rate_limiter.record_event(f"ai:{actor.id}", settings.ai_rate_limit_window_seconds)
 
     # FR-AI-011: Default EMR isolation invariant
     emr_isolated = not settings.ai_emr_context_enabled
@@ -284,6 +289,7 @@ def ask_ai_assistant(
     lang = _detect_language(question, payload.language_code)
     disclaimer = _DISCLAIMER_MY if lang == "my" else _DISCLAIMER_EN
     conv = _get_or_create_conversation(db, actor, payload.conversation_id, lang, question)
+    rate_limiter.record_event(f"ai:{actor.id}", settings.ai_rate_limit_window_seconds)
 
     db.add(
         AIMessage(

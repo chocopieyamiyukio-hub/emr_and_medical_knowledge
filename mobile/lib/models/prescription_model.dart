@@ -41,6 +41,12 @@ class PrescriptionItemModel extends Equatable {
         'quantity': quantity,
       };
 
+  /// Full item payload for offline SQLite cache.
+  Map<String, dynamic> toCacheJson() => {
+        ...toJson(),
+        if (medicineName != null) 'medicine_name': medicineName,
+      };
+
   @override
   List<Object?> get props => [
         medicineId,
@@ -110,6 +116,21 @@ class PrescriptionModel extends Equatable {
         'notes': notes,
         'version': version,
         'items': items.map((e) => e.toJson()).toList(),
+      };
+
+  /// Full prescription payload for offline SQLite cache including allergy warnings.
+  Map<String, dynamic> toCacheJson() => {
+        'id': id,
+        'patient_id': patientId,
+        'encounter_id': encounterId,
+        'prescriber_id': prescriberId,
+        'status': status,
+        'notes': notes,
+        'version': version,
+        'sync_status': syncStatus,
+        'allergy_warnings': allergyWarnings,
+        'allergy_disclaimer': allergyDisclaimer,
+        'items': items.map((e) => e.toCacheJson()).toList(),
       };
 
   @override

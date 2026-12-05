@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
 import '../constants/api_endpoints.dart';
-import '../models/patient_model.dart';
 import '../models/sync_outbox_model.dart';
 import '../services/clinical_db_service.dart';
 import '../services/connectivity_service.dart';
@@ -50,9 +50,29 @@ class SyncRepository {
 
   Future<List<SyncOutboxModel>> getAllOutbox() => _clinicalDb.getOutboxEvents();
 
+  static const int maxBatchSize = 100;
+
+  static String deriveBatchIdempotencyKey(List<SyncOutboxModel> chunk) {
+    if (chunk.length == 1) return chunk.first.idempotencyKey;
+    final bytes = List<int>.from(
+      sha256
+          .convert(utf8.encode(chunk.map((e) => e.idempotencyKey).join(':')))
+          .bytes
+          .sublist(0, 16),
+    );
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}';
+  }
+
   /// Outbox Push + Delta Pull Synchronizer (Parent-before-Child, Idempotency & Backoff)
   Future<({int syncedCount, int conflictCount, int failedCount})> runSyncCycle() async {
     if (!await _connectivity.isOnline()) {
+      return (syncedCount: 0, conflictCount: 0, failedCount: 0);
+    }
+    final token = await _secureStorage.getAccessToken();
+    if (token == null || token.isEmpty) {
       return (syncedCount: 0, conflictCount: 0, failedCount: 0);
     }
 
@@ -75,16 +95,19 @@ class SyncRepository {
     var conflictCount = 0;
     var failedCount = 0;
 
-    if (dueItems.isNotEmpty) {
-      // Idempotency Key တစ်ခုချင်းစီအတွက် Parent-before-Child Batch Push
-      final batchKey = dueItems.first.idempotencyKey;
+    for (var offset = 0; offset < dueItems.length; offset += maxBatchSize) {
+      final chunk = dueItems.sublist(
+        offset,
+        min(offset + maxBatchSize, dueItems.length),
+      );
+      final batchKey = deriveBatchIdempotencyKey(chunk);
       try {
         final res = await _dioClient.client.post<Map<String, dynamic>>(
           ApiEndpoints.syncPush,
           data: {
             'device_id': deviceId,
             'idempotency_key': batchKey,
-            'items': dueItems
+            'items': chunk
                 .map(
                   (e) => {
                     'entity_type': e.entityType,
@@ -98,9 +121,14 @@ class SyncRepository {
           },
         );
         final results = (res.data?['results'] as List?) ?? const [];
-        for (var i = 0; i < dueItems.length && i < results.length; i++) {
-          final item = dueItems[i];
-          final r = Map<String, dynamic>.from(results[i] as Map);
+        final resultByKey = <String, Map<String, dynamic>>{};
+        for (final raw in results) {
+          final r = Map<String, dynamic>.from(raw as Map);
+          resultByKey['${r['entity_type']}::${r['entity_id']}'] = r;
+        }
+        for (final item in chunk) {
+          final r = resultByKey['${item.entityType}::${item.entityId}'];
+          if (r == null) continue;
           final status = r['status'] as String;
           if (status == 'SYNCED') {
             syncedCount++;
@@ -130,7 +158,7 @@ class SyncRepository {
         }
       } on DioException catch (e) {
         final status = e.response?.statusCode ?? 0;
-        for (final item in dueItems) {
+        for (final item in chunk) {
           if (status == 403 || status == 422) {
             failedCount++;
             await _clinicalDb.updateOutboxStatus(
@@ -153,6 +181,7 @@ class SyncRepository {
             );
           }
         }
+        if (status == 401) break;
       }
     }
 
@@ -168,6 +197,9 @@ class SyncRepository {
 
   Future<void> pullServerDelta({String? deviceId}) async {
     if (!await _connectivity.isOnline()) return;
+    final token = await _secureStorage.getAccessToken();
+    if (token == null || token.isEmpty) return;
+
     var cursor = await _clinicalDb.getClinicChangeCursor();
     while (true) {
       final res = await _dioClient.client.get<Map<String, dynamic>>(
@@ -179,18 +211,11 @@ class SyncRepository {
         },
       );
       final data = res.data!;
-      final changes = (data['changes'] as List?) ?? const [];
-      final patUpdates = <PatientModel>[];
-      for (final raw in changes) {
-        final ch = Map<String, dynamic>.from(raw as Map);
-        if (ch['entity_type'] == 'PATIENT' && ch['payload_snapshot'] is Map) {
-          final snap = Map<String, dynamic>.from(ch['payload_snapshot'] as Map);
-          snap['is_deleted'] = ch['is_deleted'] == true;
-          patUpdates.add(PatientModel.fromJson(snap));
-        }
-      }
-      if (patUpdates.isNotEmpty) {
-        await _clinicalDb.cacheServerPatients(patUpdates);
+      final changes = ((data['changes'] as List?) ?? const [])
+          .map((raw) => Map<String, dynamic>.from(raw as Map))
+          .toList();
+      if (changes.isNotEmpty) {
+        await _clinicalDb.applySyncPullChanges(changes);
       }
       cursor = (data['next_cursor'] as int?) ?? cursor;
       await _clinicalDb.setClinicChangeCursor(cursor);
@@ -200,6 +225,19 @@ class SyncRepository {
 
   /// Conflict Resolution UI: Accept Server Version (FR-SYNC-009, Section 3.3.3)
   Future<void> resolveAcceptServer(SyncOutboxModel conflictItem) async {
+    int? serverVersion;
+    if (conflictItem.conflictServerSnapshotJson != null) {
+      final decoded = jsonDecode(conflictItem.conflictServerSnapshotJson!);
+      if (decoded is Map && decoded['version'] is int) {
+        serverVersion = decoded['version'] as int;
+      }
+    }
+    await _clinicalDb.applyServerConflictSnapshot(
+      entityType: conflictItem.entityType,
+      entityId: conflictItem.entityId,
+      conflictSnapshotJson: conflictItem.conflictServerSnapshotJson,
+      serverVersion: serverVersion,
+    );
     await _clinicalDb.updateOutboxStatus(
       outboxId: conflictItem.id,
       status: 'SYNCED',

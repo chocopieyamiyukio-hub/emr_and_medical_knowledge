@@ -18,6 +18,8 @@ from app.config.security import (
     AuthenticatedUser,
 )
 from app.controllers.admin_controller import record_audit_log, record_sync_change
+from app.controllers.appointment_controller import _verify_active_doctor
+from app.models.appointment_model import Appointment
 from app.models.encounter_model import (
     ClinicalAmendment,
     ClinicalEncounter,
@@ -128,7 +130,23 @@ def create_encounter(
     if patient is None or patient.is_deleted:
         raise AppError(status_code=404, code="PATIENT_NOT_FOUND", message="လူနာမတွေ့ရှိပါ။")
 
+    _verify_active_doctor(db, payload.doctor_id)
+    if payload.appointment_id is not None:
+        appt = db.get(Appointment, payload.appointment_id)
+        if appt is None or appt.is_deleted:
+            raise AppError(
+                status_code=404,
+                code="APPOINTMENT_NOT_FOUND",
+                message="သက်ဆိုင်ရာ ရက်ချိန်းမတွေ့ရှိပါ။",
+            )
+
     enc_id = payload.id or uuid4()
+    if payload.id is not None and db.get(ClinicalEncounter, enc_id) is not None:
+        raise AppError(
+            status_code=409,
+            code="ENCOUNTER_ID_EXISTS",
+            message="ဤ Clinical Encounter UUID ရှိပြီးသား ဖြစ်ပါသည်။",
+        )
     enc = ClinicalEncounter(
         id=enc_id,
         patient_id=payload.patient_id,
@@ -263,6 +281,21 @@ def record_vital_signs(
         entity_id=enc.id,
         before_after={"derived_bmi": str(derived_bmi) if derived_bmi else None},
     )
+    record_sync_change(
+        db=db,
+        entity_type="CLINICAL_ENCOUNTER",
+        entity_id=enc.id,
+        operation="UPSERT",
+        version=enc.version,
+        payload_snapshot={
+            "id": str(enc.id),
+            "patient_id": str(enc.patient_id),
+            "doctor_id": str(enc.doctor_id),
+            "chief_complaint": enc.chief_complaint,
+            "status": enc.status,
+            "version": enc.version,
+        },
+    )
     db.commit()
     db.refresh(enc)
     return _to_encounter_response(db, enc)
@@ -314,6 +347,21 @@ def add_clinical_note(
         entity_type="CLINICAL_ENCOUNTER",
         entity_id=enc.id,
         before_after={"note_type": payload.note_type},
+    )
+    record_sync_change(
+        db=db,
+        entity_type="CLINICAL_ENCOUNTER",
+        entity_id=enc.id,
+        operation="UPSERT",
+        version=enc.version,
+        payload_snapshot={
+            "id": str(enc.id),
+            "patient_id": str(enc.patient_id),
+            "doctor_id": str(enc.doctor_id),
+            "chief_complaint": enc.chief_complaint,
+            "status": enc.status,
+            "version": enc.version,
+        },
     )
     db.commit()
     db.refresh(enc)
@@ -427,6 +475,12 @@ def amend_finalized_encounter(
         )
 
     enc = _get_encounter_or_404(db, encounter_id)
+    if enc.status != "FINALIZED":
+        raise AppError(
+            status_code=409,
+            code="ENCOUNTER_NOT_FINALIZED",
+            message="Finalized ဖြစ်ပြီးသား Encounter များအတွက်သာ Amendment ပြုလုပ်နိုင်ပါသည်။",
+        )
     if payload.base_version != enc.version:
         raise AppError(
             status_code=409,
@@ -490,6 +544,21 @@ def amend_finalized_encounter(
         entity_type="CLINICAL_ENCOUNTER",
         entity_id=enc.id,
         before_after={"base_version": old_ver, "new_version": enc.version, "diff": diff_payload},
+    )
+    record_sync_change(
+        db=db,
+        entity_type="CLINICAL_ENCOUNTER",
+        entity_id=enc.id,
+        operation="UPSERT",
+        version=enc.version,
+        payload_snapshot={
+            "id": str(enc.id),
+            "patient_id": str(enc.patient_id),
+            "doctor_id": str(enc.doctor_id),
+            "chief_complaint": enc.chief_complaint,
+            "status": enc.status,
+            "version": enc.version,
+        },
     )
     db.commit()
     db.refresh(enc)

@@ -20,15 +20,24 @@ from app.config.security import (
     AppError,
     AuthenticatedUser,
 )
+from app.config.telehealth import get_telehealth_provider
 from app.controllers.admin_controller import record_audit_log, record_sync_change
+from app.controllers.appointment_controller import (
+    VALID_APPOINTMENT_TRANSITIONS,
+    _as_utc,
+    _check_doctor_overlap,
+    _verify_active_doctor,
+)
 from app.controllers.patient_controller import normalize_phone
-from app.models.appointment_model import Appointment
+from app.controllers.pharmacy_controller import _check_allergy_conflicts
+from app.models.appointment_model import Appointment, TelehealthSession
 from app.models.encounter_model import ClinicalEncounter, ClinicalNote, VitalSign
 from app.models.knowledge_model import KnowledgeSyncEvent
-from app.models.patient_model import Patient
-from app.models.pharmacy_model import Prescription
+from app.models.patient_model import Patient, PatientAllergy
+from app.models.pharmacy_model import Medicine, Prescription, PrescriptionItem
 from app.models.sync_audit_model import DeviceSyncCursor, SyncChangeLog, SyncLog
 from app.schemas.encounter_schema import VitalSignInput
+from app.schemas.pharmacy_schema import PrescriptionItemInput
 from app.schemas.sync_schema import (
     SyncPullItem,
     SyncPullResponse,
@@ -48,6 +57,36 @@ _ENTITY_PRIORITY = {
     "CLINICAL_NOTE": 5,
     "PRESCRIPTION": 6,
 }
+
+
+def _failed_perm(item: SyncPushItem, code: str, message: str) -> SyncPushResultItem:
+    return SyncPushResultItem(
+        entity_type=item.entity_type,
+        entity_id=item.entity_id,
+        status="FAILED_PERMANENT",
+        error_code=code,
+        error_message=message,
+    )
+
+
+def _record_encounter_sync_change(db: Session, enc: ClinicalEncounter) -> None:
+    record_sync_change(
+        db,
+        "CLINICAL_ENCOUNTER",
+        enc.id,
+        "UPSERT",
+        enc.version,
+        payload_snapshot={
+            "id": str(enc.id),
+            "patient_id": str(enc.patient_id),
+            "doctor_id": str(enc.doctor_id),
+            "appointment_id": str(enc.appointment_id) if enc.appointment_id else None,
+            "encounter_at": enc.encounter_at.isoformat(),
+            "chief_complaint": enc.chief_complaint,
+            "status": enc.status,
+            "version": enc.version,
+        },
+    )
 
 
 def _compute_payload_hash(items: list[SyncPushItem]) -> str:
@@ -95,6 +134,7 @@ def _apply_patient_sync(
                     "version": existing.version,
                 },
             )
+        existing.user_id = None
         existing.is_deleted = True
         existing.deleted_at = datetime.now(UTC)
         existing.version += 1
@@ -107,19 +147,39 @@ def _apply_patient_sync(
         )
 
     if existing is None:
+        try:
+            full_name = str(p["full_name"]).strip()
+            dob = date.fromisoformat(str(p["dob"]))
+            phone = str(p["phone"]).strip()
+        except (KeyError, ValueError, TypeError) as exc:
+            return _failed_perm(item, "VALIDATION_ERROR", f"Invalid patient payload: {exc}")
+
         patient = Patient(
             id=item.entity_id,
             clinic_patient_no=str(p.get("clinic_patient_no") or f"SC-OFF-{str(item.entity_id)[:8].upper()}"),
-            full_name=str(p["full_name"]),
-            dob=date.fromisoformat(str(p["dob"])),
+            full_name=full_name,
+            dob=dob,
             gender=str(p.get("gender", "UNSPECIFIED")),
-            phone=str(p["phone"]),
-            normalized_phone=normalize_phone(str(p["phone"])),
+            phone=phone,
+            normalized_phone=normalize_phone(phone),
             address=p.get("address"),
             blood_type=p.get("blood_type"),
             version=1,
         )
         db.add(patient)
+        db.flush()
+        for raw_allergy in p.get("allergies") or []:
+            if isinstance(raw_allergy, dict) and raw_allergy.get("allergen_name"):
+                a_name = str(raw_allergy["allergen_name"]).strip()
+                db.add(
+                    PatientAllergy(
+                        patient_id=patient.id,
+                        allergen_name=a_name,
+                        normalized_allergen=a_name.lower(),
+                        severity=str(raw_allergy.get("severity") or "MODERATE"),
+                        reaction_notes=raw_allergy.get("reaction_notes"),
+                    )
+                )
         db.flush()
         snap = {
             "id": str(patient.id),
@@ -128,6 +188,8 @@ def _apply_patient_sync(
             "dob": patient.dob.isoformat(),
             "gender": patient.gender,
             "phone": patient.phone,
+            "address": patient.address,
+            "blood_type": patient.blood_type,
             "version": patient.version,
         }
         record_sync_change(db, "PATIENT", patient.id, "UPSERT", patient.version, payload_snapshot=snap)
@@ -146,20 +208,34 @@ def _apply_patient_sync(
             server_version=existing.version,
             conflict_server_snapshot={
                 "id": str(existing.id),
+                "clinic_patient_no": existing.clinic_patient_no,
                 "full_name": existing.full_name,
+                "dob": existing.dob.isoformat(),
+                "gender": existing.gender,
                 "phone": existing.phone,
                 "address": existing.address,
+                "blood_type": existing.blood_type,
                 "version": existing.version,
             },
         )
 
-    if "full_name" in p:
-        existing.full_name = str(p["full_name"])
-    if "phone" in p:
-        existing.phone = str(p["phone"])
-        existing.normalized_phone = normalize_phone(existing.phone)
-    if "address" in p:
-        existing.address = p["address"]
+    try:
+        if "full_name" in p and p["full_name"] is not None:
+            existing.full_name = str(p["full_name"]).strip()
+        if "dob" in p and p["dob"] is not None:
+            existing.dob = date.fromisoformat(str(p["dob"]))
+        if "gender" in p and p["gender"] is not None:
+            existing.gender = str(p["gender"])
+        if "phone" in p and p["phone"] is not None:
+            existing.phone = str(p["phone"]).strip()
+            existing.normalized_phone = normalize_phone(existing.phone)
+        if "address" in p:
+            existing.address = p["address"]
+        if "blood_type" in p:
+            existing.blood_type = p["blood_type"]
+    except (ValueError, TypeError) as exc:
+        return _failed_perm(item, "VALIDATION_ERROR", f"Invalid patient update payload: {exc}")
+
     existing.version += 1
     snap = {
         "id": str(existing.id),
@@ -168,6 +244,8 @@ def _apply_patient_sync(
         "dob": existing.dob.isoformat(),
         "gender": existing.gender,
         "phone": existing.phone,
+        "address": existing.address,
+        "blood_type": existing.blood_type,
         "version": existing.version,
     }
     record_sync_change(db, "PATIENT", existing.id, "UPSERT", existing.version, payload_snapshot=snap)
@@ -196,31 +274,44 @@ def _apply_encounter_sync(
     existing = db.get(ClinicalEncounter, item.entity_id)
     p = item.payload
     if existing is None:
+        try:
+            patient_id = UUID(str(p["patient_id"]))
+            doctor_id = UUID(str(p.get("doctor_id", actor.id)))
+            chief_complaint = str(p["chief_complaint"]).strip()
+            appointment_id = UUID(str(p["appointment_id"])) if p.get("appointment_id") else None
+            encounter_at = (
+                _as_utc(datetime.fromisoformat(str(p["encounter_at"])))
+                if p.get("encounter_at")
+                else datetime.now(UTC)
+            )
+        except (KeyError, ValueError, TypeError) as exc:
+            return _failed_perm(item, "VALIDATION_ERROR", f"Invalid encounter payload: {exc}")
+
+        patient = db.get(Patient, patient_id)
+        if patient is None or patient.is_deleted:
+            return _failed_perm(item, "PATIENT_NOT_FOUND", "လူနာမတွေ့ရှိပါ။")
+        try:
+            _verify_active_doctor(db, doctor_id)
+        except AppError as exc:
+            return _failed_perm(item, exc.code, exc.message)
+        if appointment_id is not None:
+            appt = db.get(Appointment, appointment_id)
+            if appt is None or appt.is_deleted:
+                return _failed_perm(item, "APPOINTMENT_NOT_FOUND", "ရက်ချိန်းမတွေ့ရှိပါ။")
+
         enc = ClinicalEncounter(
             id=item.entity_id,
-            patient_id=UUID(str(p["patient_id"])),
-            doctor_id=UUID(str(p.get("doctor_id", actor.id))),
-            chief_complaint=str(p["chief_complaint"]),
-            status=str(p.get("status", "DRAFT")),
+            patient_id=patient_id,
+            doctor_id=doctor_id,
+            appointment_id=appointment_id,
+            encounter_at=encounter_at,
+            chief_complaint=chief_complaint,
+            status="DRAFT",
             version=1,
         )
         db.add(enc)
         db.flush()
-        record_sync_change(
-            db,
-            "CLINICAL_ENCOUNTER",
-            enc.id,
-            "UPSERT",
-            enc.version,
-            payload_snapshot={
-                "id": str(enc.id),
-                "patient_id": str(enc.patient_id),
-                "doctor_id": str(enc.doctor_id),
-                "chief_complaint": enc.chief_complaint,
-                "status": enc.status,
-                "version": enc.version,
-            },
-        )
+        _record_encounter_sync_change(db, enc)
         return SyncPushResultItem(
             entity_type=item.entity_type,
             entity_id=item.entity_id,
@@ -245,24 +336,26 @@ def _apply_encounter_sync(
             error_message="Clinical record conflict detected; silent overwrite forbidden.",
         )
 
+    if existing.status == "FINALIZED":
+        return SyncPushResultItem(
+            entity_type=item.entity_type,
+            entity_id=item.entity_id,
+            status="CONFLICT",
+            server_version=existing.version,
+            conflict_server_snapshot={
+                "id": str(existing.id),
+                "chief_complaint": existing.chief_complaint,
+                "status": existing.status,
+                "version": existing.version,
+            },
+            error_code="ENCOUNTER_FINALIZED",
+            error_message="Finalized Encounter ကို Direct Sync Overwrite မပြုလုပ်နိုင်ပါ；Amendment ဖြင့်သာ ပြင်ဆင်ပါ။",
+        )
+
     if "chief_complaint" in p:
         existing.chief_complaint = str(p["chief_complaint"])
     existing.version += 1
-    record_sync_change(
-        db,
-        "CLINICAL_ENCOUNTER",
-        existing.id,
-        "UPSERT",
-        existing.version,
-        payload_snapshot={
-            "id": str(existing.id),
-            "patient_id": str(existing.patient_id),
-            "doctor_id": str(existing.doctor_id),
-            "chief_complaint": existing.chief_complaint,
-            "status": existing.status,
-            "version": existing.version,
-        },
-    )
+    _record_encounter_sync_change(db, existing)
     return SyncPushResultItem(
         entity_type=item.entity_type,
         entity_id=item.entity_id,
@@ -277,35 +370,76 @@ def _apply_appointment_sync(
     item: SyncPushItem,
 ) -> SyncPushResultItem:
     p = item.payload
-    patient_id = UUID(str(p["patient_id"]))
-    if actor.has_role(ROLE_PATIENT) and not actor.has_role(
-        ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE, ROLE_RECEPTIONIST
+    try:
+        patient_id = UUID(str(p["patient_id"]))
+    except (KeyError, ValueError, TypeError) as exc:
+        return _failed_perm(item, "VALIDATION_ERROR", f"Invalid appointment patient_id: {exc}")
+
+    patient = db.get(Patient, patient_id)
+    if patient is None or patient.is_deleted:
+        return _failed_perm(item, "PATIENT_NOT_FOUND", "လူနာမတွေ့ရှိပါ။")
+
+    if (
+        actor.has_role(ROLE_PATIENT)
+        and not actor.has_role(ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE, ROLE_RECEPTIONIST)
+        and patient.user_id != actor.id
     ):
-        pat = db.get(Patient, patient_id)
-        if pat is None or pat.user_id != actor.id:
-            return SyncPushResultItem(
-                entity_type=item.entity_type,
-                entity_id=item.entity_id,
-                status="FAILED_PERMANENT",
-                error_code="FORBIDDEN",
-                error_message="မိမိရက်ချိန်းကိုသာ Sync လုပ်နိုင်ပါသည်။",
-            )
+        return _failed_perm(item, "FORBIDDEN", "မိမိရက်ချိန်းကိုသာ Sync လုပ်နိုင်ပါသည်။")
 
     existing = db.get(Appointment, item.entity_id)
     if existing is None:
+        try:
+            doctor_id = UUID(str(p["doctor_id"]))
+            scheduled_utc = _as_utc(datetime.fromisoformat(str(p["scheduled_at"])))
+            duration_minutes = int(p.get("duration_minutes", 15))
+            visit_type = str(p.get("visit_type", "CLINIC"))
+        except (KeyError, ValueError, TypeError) as exc:
+            return _failed_perm(item, "VALIDATION_ERROR", f"Invalid appointment payload: {exc}")
+
+        if duration_minutes <= 0 or visit_type not in ("CLINIC", "TELEHEALTH"):
+            return _failed_perm(item, "VALIDATION_ERROR", "Appointment duration or visit_type invalid.")
+
+        try:
+            _verify_active_doctor(db, doctor_id)
+        except AppError as exc:
+            return _failed_perm(item, exc.code, exc.message)
+
+        try:
+            _check_doctor_overlap(db, doctor_id, scheduled_utc, duration_minutes)
+        except AppError as exc:
+            return SyncPushResultItem(
+                entity_type=item.entity_type,
+                entity_id=item.entity_id,
+                status="CONFLICT",
+                conflict_server_snapshot=exc.details if isinstance(exc.details, dict) else None,
+                error_code=exc.code,
+                error_message=exc.message,
+            )
+
         appt = Appointment(
             id=item.entity_id,
             patient_id=patient_id,
-            doctor_id=UUID(str(p["doctor_id"])),
-            scheduled_at=datetime.fromisoformat(str(p["scheduled_at"])),
-            duration_minutes=int(p.get("duration_minutes", 15)),
-            visit_type=str(p.get("visit_type", "CLINIC")),
+            doctor_id=doctor_id,
+            scheduled_at=scheduled_utc,
+            duration_minutes=duration_minutes,
+            visit_type=visit_type,
             reason_for_visit=p.get("reason_for_visit"),
             status="BOOKED",
             version=1,
         )
         db.add(appt)
         db.flush()
+        if appt.visit_type == "TELEHEALTH":
+            provider = get_telehealth_provider()
+            url = provider.create_meeting_url(appt.id, appt.doctor_id, appt.patient_id)
+            db.add(
+                TelehealthSession(
+                    appointment_id=appt.id,
+                    provider_name=provider.provider_name,
+                    meeting_url=url,
+                    status="SCHEDULED",
+                )
+            )
         record_sync_change(
             db,
             "APPOINTMENT",
@@ -316,6 +450,9 @@ def _apply_appointment_sync(
                 "id": str(appt.id),
                 "patient_id": str(appt.patient_id),
                 "doctor_id": str(appt.doctor_id),
+                "scheduled_at": appt.scheduled_at.isoformat(),
+                "duration_minutes": appt.duration_minutes,
+                "visit_type": appt.visit_type,
                 "status": appt.status,
                 "version": appt.version,
             },
@@ -341,8 +478,17 @@ def _apply_appointment_sync(
             },
         )
 
-    if "status" in p:
-        existing.status = str(p["status"])
+    if "status" in p and p["status"] not in (None, "PENDING_SYNC", existing.status):
+        next_status = str(p["status"])
+        allowed = VALID_APPOINTMENT_TRANSITIONS.get(existing.status, set())
+        if next_status not in allowed:
+            return _failed_perm(
+                item,
+                "INVALID_STATUS_TRANSITION",
+                f"{existing.status} မှ {next_status} သို့ ပြောင်းလဲခွင့်မရှိပါ။",
+            )
+        existing.status = next_status
+
     existing.version += 1
     record_sync_change(
         db,
@@ -354,6 +500,9 @@ def _apply_appointment_sync(
             "id": str(existing.id),
             "patient_id": str(existing.patient_id),
             "doctor_id": str(existing.doctor_id),
+            "scheduled_at": existing.scheduled_at.isoformat(),
+            "duration_minutes": existing.duration_minutes,
+            "visit_type": existing.visit_type,
             "status": existing.status,
             "version": existing.version,
         },
@@ -372,27 +521,35 @@ def _apply_vital_sync(
     item: SyncPushItem,
 ) -> SyncPushResultItem:
     if not actor.has_role(ROLE_DOCTOR, ROLE_NURSE):
+        return _failed_perm(item, "FORBIDDEN", "Vital signs sync ခွင့်ပြုချက်မရှိပါ။")
+
+    p = item.payload
+    try:
+        enc_id = UUID(str(p["encounter_id"]))
+    except (KeyError, ValueError, TypeError) as exc:
+        return _failed_perm(item, "VALIDATION_ERROR", f"Invalid encounter_id: {exc}")
+
+    enc = db.get(ClinicalEncounter, enc_id)
+    if enc is None or enc.is_deleted:
+        return _failed_perm(item, "ENCOUNTER_NOT_FOUND", "သက်ဆိုင်ရာ Clinical Encounter မတွေ့ရှိပါ။")
+    if enc.status == "FINALIZED":
         return SyncPushResultItem(
             entity_type=item.entity_type,
             entity_id=item.entity_id,
-            status="FAILED_PERMANENT",
-            error_code="FORBIDDEN",
-            error_message="Vital signs sync ခွင့်ပြုချက်မရှိပါ။",
+            status="CONFLICT",
+            server_version=enc.version,
+            error_code="ENCOUNTER_FINALIZED",
+            error_message="Finalized Encounter တွင် Vitals ထပ်မံထည့်သွင်း၍မရပါ။",
         )
-    p = item.payload
-    enc_id = UUID(str(p["encounter_id"]))
-    vital_payload = {k: v for k, v in p.items() if k != "encounter_id"}
+
+    vital_payload = {k: v for k, v in p.items() if k not in ("encounter_id", "id")}
     try:
         validated = VitalSignInput.model_validate(vital_payload)
     except (ValidationError, ValueError, TypeError) as exc:
-        return SyncPushResultItem(
-            entity_type=item.entity_type,
-            entity_id=item.entity_id,
-            status="FAILED_PERMANENT",
-            error_code="VALIDATION_ERROR",
-            error_message=str(exc),
-        )
+        return _failed_perm(item, "VALIDATION_ERROR", str(exc))
+
     if db.get(VitalSign, item.entity_id) is None:
+        bmi = validated.compute_derived_bmi()
         v = VitalSign(
             id=item.entity_id,
             encounter_id=enc_id,
@@ -405,12 +562,15 @@ def _apply_vital_sync(
             spo2_pct=validated.spo2_pct,
             weight_kg=validated.weight_kg,
             height_cm=validated.height_cm,
-            derived_bmi=validated.compute_derived_bmi(),
-            is_bmi_derived=validated.compute_derived_bmi() is not None,
+            derived_bmi=bmi,
+            is_bmi_derived=bmi is not None,
             notes=validated.notes,
+            measured_at=validated.measured_at or datetime.now(UTC),
         )
         db.add(v)
+        enc.version += 1
         db.flush()
+        _record_encounter_sync_change(db, enc)
     return SyncPushResultItem(
         entity_type=item.entity_type,
         entity_id=item.entity_id,
@@ -425,34 +585,50 @@ def _apply_note_sync(
     item: SyncPushItem,
 ) -> SyncPushResultItem:
     if not actor.has_role(ROLE_DOCTOR, ROLE_NURSE):
-        return SyncPushResultItem(
-            entity_type=item.entity_type,
-            entity_id=item.entity_id,
-            status="FAILED_PERMANENT",
-            error_code="FORBIDDEN",
-            error_message="Clinical note sync ခွင့်ပြုချက်မရှိပါ။",
-        )
+        return _failed_perm(item, "FORBIDDEN", "Clinical note sync ခွင့်ပြုချက်မရှိပါ။")
+
     p = item.payload
     note_type = str(p.get("note_type", "CLINICAL_SOAP"))
+    if note_type not in ("CLINICAL_SOAP", "NURSING_TRIAGE", "TELEHEALTH_CONSULT"):
+        return _failed_perm(item, "VALIDATION_ERROR", f"Invalid note_type: {note_type}")
+
     if actor.has_role(ROLE_NURSE) and not actor.has_role(ROLE_DOCTOR) and note_type != "NURSING_TRIAGE":
+        return _failed_perm(item, "FORBIDDEN", "Nurse သည် NURSING_TRIAGE မှတ်တမ်းသာ Sync လုပ်နိုင်ပါသည်။")
+
+    try:
+        enc_id = UUID(str(p["encounter_id"]))
+        content = str(p["content"]).strip()
+    except (KeyError, ValueError, TypeError) as exc:
+        return _failed_perm(item, "VALIDATION_ERROR", f"Invalid clinical note payload: {exc}")
+    if not content:
+        return _failed_perm(item, "VALIDATION_ERROR", "Note content must not be empty.")
+
+    enc = db.get(ClinicalEncounter, enc_id)
+    if enc is None or enc.is_deleted:
+        return _failed_perm(item, "ENCOUNTER_NOT_FOUND", "သက်ဆိုင်ရာ Clinical Encounter မတွေ့ရှိပါ။")
+    if enc.status == "FINALIZED":
         return SyncPushResultItem(
             entity_type=item.entity_type,
             entity_id=item.entity_id,
-            status="FAILED_PERMANENT",
-            error_code="FORBIDDEN",
-            error_message="Nurse သည် NURSING_TRIAGE မှတ်တမ်းသာ Sync လုပ်နိုင်ပါသည်။",
+            status="CONFLICT",
+            server_version=enc.version,
+            error_code="ENCOUNTER_FINALIZED",
+            error_message="Finalized Encounter တွင် Note ထပ်မံထည့်သွင်း၍မရပါ။",
         )
+
     if db.get(ClinicalNote, item.entity_id) is None:
         db.add(
             ClinicalNote(
                 id=item.entity_id,
-                encounter_id=UUID(str(p["encounter_id"])),
+                encounter_id=enc_id,
                 author_id=actor.id,
                 note_type=note_type,
-                content=str(p["content"]),
+                content=content,
             )
         )
+        enc.version += 1
         db.flush()
+        _record_encounter_sync_change(db, enc)
     return SyncPushResultItem(
         entity_type=item.entity_type,
         entity_id=item.entity_id,
@@ -467,27 +643,83 @@ def _apply_prescription_sync(
     item: SyncPushItem,
 ) -> SyncPushResultItem:
     if not actor.has_role(ROLE_DOCTOR):
-        return SyncPushResultItem(
-            entity_type=item.entity_type,
-            entity_id=item.entity_id,
-            status="FAILED_PERMANENT",
-            error_code="FORBIDDEN_DOCTOR_ONLY",
-            error_message="Doctor များသာ Prescription Sync လုပ်နိုင်ပါသည်။",
-        )
+        return _failed_perm(item, "FORBIDDEN_DOCTOR_ONLY", "Doctor များသာ Prescription Sync လုပ်နိုင်ပါသည်။")
+
     p = item.payload
     existing = db.get(Prescription, item.entity_id)
     if existing is None:
+        try:
+            patient_id = UUID(str(p["patient_id"]))
+            encounter_id = UUID(str(p["encounter_id"]))
+        except (KeyError, ValueError, TypeError) as exc:
+            return _failed_perm(item, "VALIDATION_ERROR", f"Invalid prescription payload: {exc}")
+
+        patient = db.get(Patient, patient_id)
+        if patient is None or patient.is_deleted:
+            return _failed_perm(item, "PATIENT_NOT_FOUND", "လူနာမတွေ့ရှိပါ။")
+        enc = db.get(ClinicalEncounter, encounter_id)
+        if enc is None or enc.is_deleted or enc.patient_id != patient.id:
+            return _failed_perm(item, "ENCOUNTER_NOT_FOUND", "သက်ဆိုင်ရာ Clinical Encounter မတွေ့ရှိပါ။")
+
+        raw_items = p.get("items") or []
+        validated_items: list[PrescriptionItemInput] = []
+        medicines: list[Medicine] = []
+        if raw_items:
+            if not isinstance(raw_items, list):
+                return _failed_perm(item, "VALIDATION_ERROR", "Prescription items must be a list.")
+            for raw_it in raw_items:
+                try:
+                    parsed_it = PrescriptionItemInput.model_validate(raw_it)
+                except (ValidationError, ValueError, TypeError) as exc:
+                    return _failed_perm(item, "VALIDATION_ERROR", f"Invalid prescription item: {exc}")
+                med = db.get(Medicine, parsed_it.medicine_id)
+                if med is None or med.is_deleted:
+                    return _failed_perm(
+                        item, "MEDICINE_NOT_FOUND", f"ဆေးဝါး {parsed_it.medicine_id} မတွေ့ရှိပါ။"
+                    )
+                validated_items.append(parsed_it)
+                medicines.append(med)
+
+        allergy_warnings = _check_allergy_conflicts(patient, medicines) if medicines else []
         rx = Prescription(
             id=item.entity_id,
-            patient_id=UUID(str(p["patient_id"])),
-            encounter_id=UUID(str(p["encounter_id"])),
+            patient_id=patient_id,
+            encounter_id=encounter_id,
             prescriber_id=actor.id,
             status="DRAFT",  # FR-RX-008: Offline prescriptions arrive as DRAFT until server validated
+            allergy_warnings=allergy_warnings,
             notes=p.get("notes"),
             version=1,
         )
         db.add(rx)
         db.flush()
+        for it in validated_items:
+            db.add(
+                PrescriptionItem(
+                    prescription_id=rx.id,
+                    medicine_id=it.medicine_id,
+                    dosage_instructions=it.dosage_instructions,
+                    route=it.route,
+                    frequency=it.frequency,
+                    duration_days=it.duration_days,
+                    quantity=it.quantity,
+                )
+            )
+        db.flush()
+        record_sync_change(
+            db,
+            "PRESCRIPTION",
+            rx.id,
+            "UPSERT",
+            rx.version,
+            payload_snapshot={
+                "id": str(rx.id),
+                "patient_id": str(rx.patient_id),
+                "encounter_id": str(rx.encounter_id),
+                "status": rx.status,
+                "version": rx.version,
+            },
+        )
         return SyncPushResultItem(
             entity_type=item.entity_type,
             entity_id=item.entity_id,
@@ -621,7 +853,7 @@ def pull_sync_changes(
         if (
             actor.has_role(ROLE_RECEPTIONIST)
             and not actor.has_role(ROLE_DOCTOR, ROLE_NURSE)
-            and row.entity_type in ("CLINICAL_ENCOUNTER", "PRESCRIPTION")
+            and row.entity_type in ("CLINICAL_ENCOUNTER", "VITAL_SIGN", "CLINICAL_NOTE", "PRESCRIPTION")
         ):
             continue
         # Patient များသို့ မိမိကိုယ်ပိုင် Records သာ ပို့ပေးသည်

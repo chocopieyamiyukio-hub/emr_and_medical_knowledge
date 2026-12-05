@@ -44,7 +44,7 @@ class PrescriptionCubit extends Cubit<PrescriptionState> {
         authorizeImmediately: authorizeImmediately,
       );
       final list = created.status == 'PENDING_SYNC'
-          ? <PrescriptionModel>[created]
+          ? await _repo.listLocalPatientPrescriptions(patientId)
           : await _repo.listPatientPrescriptions(patientId);
       final warnText = created.allergyWarnings.isNotEmpty
           ? 'Allergy Warning (${created.allergyWarnings.length}) တွေ့ရှိပါသည် — စိစစ်ပါ။'

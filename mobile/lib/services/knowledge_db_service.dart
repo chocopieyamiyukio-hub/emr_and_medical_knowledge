@@ -225,10 +225,69 @@ class KnowledgeDbService {
     });
   }
 
+  /// Canonical JSON serializer matching Python `json.dumps(..., ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
+  static String canonicalJsonEncode(Object? value) {
+    return jsonEncode(_canonicalize(value));
+  }
+
+  static Object? _canonicalize(Object? value) {
+    if (value is Map) {
+      final sortedKeys = value.keys.map((k) => k.toString()).toList()..sort();
+      return {
+        for (final k in sortedKeys) k: _canonicalize(value[k]),
+      };
+    }
+    if (value is List) {
+      return value.map(_canonicalize).toList();
+    }
+    return value;
+  }
+
   /// Offline Pack Integrity SHA-256 Checksum စစ်ဆေးခြင်း (TC-012)
   static bool verifyHashMatches(String expectedHash, String rawContent) {
     final digest = sha256.convert(utf8.encode(rawContent)).toString();
     return digest == expectedHash;
+  }
+
+  static bool verifyArticleChecksum(KnowledgeArticleModel article) {
+    final canonical = canonicalJsonEncode({
+      'title': article.title,
+      'summary': article.summary,
+      'body_json': article.bodyJson,
+    });
+    return verifyHashMatches(article.contentHash, canonical);
+  }
+
+  Future<void> cacheCategories(List<KnowledgeCategoryModel> categories) async {
+    if (categories.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final cat in categories) {
+        await txn.insert(
+          'local_knowledge_categories',
+          cat.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  Future<({Set<String> cachedVersionIds, Set<String> bookmarkedArticleIds})>
+      getCachedAndBookmarkedIds() async {
+    final db = await database;
+    final cachedRows = await db.query(
+      'local_knowledge_versions',
+      columns: ['version_id'],
+      where: 'is_withdrawn = 0',
+    );
+    final bmRows = await db.query(
+      'local_bookmarks',
+      columns: ['article_id'],
+    );
+    return (
+      cachedVersionIds: cachedRows.map((r) => r['version_id'] as String).toSet(),
+      bookmarkedArticleIds: bmRows.map((r) => r['article_id'] as String).toSet(),
+    );
   }
 
   /// Withdrawn ဆောင်းပါးကို Offline Cache နှင့် FTS5 Index မှ ချက်ချင်း ဖယ်ရှားခြင်း (FR-KH-029, TC-013)
@@ -280,6 +339,7 @@ class KnowledgeDbService {
   Future<List<KnowledgeArticleModel>> searchCachedArticles({
     String query = '',
     String? languageCode,
+    String? categorySlug,
   }) async {
     final db = await database;
     final cleanQ = query.trim();
@@ -341,6 +401,11 @@ class KnowledgeDbService {
         whereArgs: [art['source_id']],
       );
       if (catRows.isEmpty || srcRows.isEmpty) continue;
+      if (categorySlug != null &&
+          categorySlug.isNotEmpty &&
+          catRows.first['slug'] != categorySlug) {
+        continue;
+      }
       final bmRows = await db.query(
         'local_bookmarks',
         where: 'article_id = ?',

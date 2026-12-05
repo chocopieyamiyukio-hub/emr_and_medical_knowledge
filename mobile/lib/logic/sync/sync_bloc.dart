@@ -75,7 +75,11 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
     SyncOutboxRefreshed event,
     Emitter<SyncState> emit,
   ) async {
-    await _refreshOutboxState(emit);
+    try {
+      await _refreshOutboxState(emit);
+    } catch (e) {
+      emit(state.copyWith(lastError: e.toString()));
+    }
   }
 
   Future<void> _refreshOutboxState(Emitter<SyncState> emit) async {
@@ -98,17 +102,25 @@ class SyncBloc extends Bloc<SyncEvent, SyncState> {
     SyncConflictKeepLocalSelected event,
     Emitter<SyncState> emit,
   ) async {
-    await _syncRepo.resolveKeepLocal(event.item, event.serverVersion);
-    await _refreshOutboxState(emit);
-    add(const SyncCycleTriggered());
+    try {
+      await _syncRepo.resolveKeepLocal(event.item, event.serverVersion);
+      await _refreshOutboxState(emit);
+      add(const SyncCycleTriggered());
+    } catch (e) {
+      emit(state.copyWith(lastError: e.toString()));
+    }
   }
 
   Future<void> _onAcceptServer(
     SyncConflictAcceptServerSelected event,
     Emitter<SyncState> emit,
   ) async {
-    await _syncRepo.resolveAcceptServer(event.item);
-    await _refreshOutboxState(emit);
+    try {
+      await _syncRepo.resolveAcceptServer(event.item);
+      await _refreshOutboxState(emit);
+    } catch (e) {
+      emit(state.copyWith(lastError: e.toString()));
+    }
   }
 
   @override

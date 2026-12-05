@@ -29,6 +29,7 @@ class InventoryCubit extends Cubit<InventoryState> {
     required String batchNumber,
     required String expiryDate,
     required int quantity,
+    bool lowStockOnly = false,
   }) async {
     emit(const InventoryLoading());
     try {
@@ -38,7 +39,7 @@ class InventoryCubit extends Cubit<InventoryState> {
         expiryDate: expiryDate,
         quantity: quantity,
       );
-      final list = await _repo.listMedicines();
+      final list = await _repo.listMedicines(lowStockOnly: lowStockOnly);
       emit(InventoryLoaded(list, noticeMessage: 'Batch $batchNumber Stock ဖြည့်တင်းပြီးပါပြီ။'));
     } on ApiException catch (e) {
       emit(InventoryError(e.message));

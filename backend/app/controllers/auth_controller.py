@@ -168,7 +168,16 @@ def login_user(
 
     rate_limiter.reset_key(rate_key)
     if payload.device_name:
-        db.add(UserDevice(user_id=user.id, device_name=payload.device_name))
+        existing_device = db.scalar(
+            select(UserDevice).where(
+                UserDevice.user_id == user.id,
+                UserDevice.device_name == payload.device_name,
+            )
+        )
+        if existing_device is None:
+            db.add(UserDevice(user_id=user.id, device_name=payload.device_name))
+        else:
+            existing_device.last_seen_at = datetime.now(UTC)
 
     token_resp = _issue_token_pair(db, user)
     record_audit_log(
@@ -201,7 +210,7 @@ def rotate_refresh_token(db: Session, payload: RefreshRequest) -> TokenResponse:
     now = datetime.now(UTC)
 
     # Revoked refresh token ကို ထပ်သုံးပါက Token family တစ်ခုလုံးကို ချက်ချင်း Revoke လုပ်ခြင်း (TC-023)
-    if token_row is None or token_row.revoked_at is not None:
+    if token_row is None or token_row.revoked_at is not None or token_row.user_id != user_id:
         family_tokens = db.scalars(
             select(RefreshToken).where(
                 RefreshToken.token_family_id == family_id,
@@ -258,9 +267,16 @@ def logout_user(
 ) -> dict[str, str]:
     """Logout တွင် Refresh Token Family ကို Revoke လုပ်ခြင်း (FR-AUTH-006)။"""
     now = datetime.now(UTC)
+    family_id: UUID | None = None
     if payload.refresh_token:
-        decoded = decode_token(payload.refresh_token, expected_type="refresh")
-        family_id = UUID(str(decoded["token_family_id"]))
+        try:
+            decoded = decode_token(payload.refresh_token, expected_type="refresh")
+            if str(decoded.get("sub")) == str(current_user.id):
+                family_id = UUID(str(decoded["token_family_id"]))
+        except (AppError, KeyError, ValueError):
+            family_id = None
+
+    if family_id is not None:
         tokens = db.scalars(
             select(RefreshToken).where(
                 RefreshToken.user_id == current_user.id,

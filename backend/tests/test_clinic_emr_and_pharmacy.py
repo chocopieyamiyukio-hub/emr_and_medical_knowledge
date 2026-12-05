@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -13,15 +14,16 @@ from sqlalchemy.orm import Session
 
 from app.config.settings import Settings
 from app.models.pharmacy_model import Medicine
+from app.models.user_model import User
 
 
 def test_tc001_and_tc002_patient_registration_and_duplicate_guard(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-001 & TC-002: UUIDv4 Patient Registration, Search နှင့် Duplicate Guard (No Auto-Merge)။"""
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
+    _, recep_headers = staff_users["receptionist"]
+    _, admin_headers = staff_users["admin"]
     client_uuid = str(uuid4())
 
     r1 = client.post(
@@ -90,12 +92,12 @@ def test_tc001_and_tc002_patient_registration_and_duplicate_guard(
 
 def test_tc003_appointments_transitions_and_doctor_overlap(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-003: Valid Appointment Transitions, Doctor Overlap Conflict (409) & Invalid Jump (409)။"""
-    doc_user, _ = staff_users["doctor"]  # type: ignore[misc]
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
-    _, nurse_headers = staff_users["nurse"]  # type: ignore[misc]
+    doc_user, _ = staff_users["doctor"]
+    _, recep_headers = staff_users["receptionist"]
+    _, nurse_headers = staff_users["nurse"]
 
     pat = client.post(
         "/api/v1/patients",
@@ -158,12 +160,12 @@ def test_tc003_appointments_transitions_and_doctor_overlap(
 
 def test_tc004_tc005_tc026_emr_vitals_bmi_rbac_and_nurse_scope(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-004, TC-005 & TC-026: Vitals + Derived BMI, Invalid Range 422, Receptionist 403, Nurse Vitals OK / Diagnosis+Rx 403။"""
-    doc_user, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    _, nurse_headers = staff_users["nurse"]  # type: ignore[misc]
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
+    doc_user, doc_headers = staff_users["doctor"]
+    _, nurse_headers = staff_users["nurse"]
+    _, recep_headers = staff_users["receptionist"]
 
     pat = client.post(
         "/api/v1/patients",
@@ -253,13 +255,13 @@ def test_tc004_tc005_tc026_emr_vitals_bmi_rbac_and_nurse_scope(
 
 def test_tc006_patient_ownership_and_telehealth_access(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-006: Patient cannot view other patient's EMR or Tele-Health Meeting URL (403)။"""
-    doc_user, _ = staff_users["doctor"]  # type: ignore[misc]
-    pat1_user, pat1_headers = staff_users["patient"]  # type: ignore[misc]
-    _, pat2_headers = staff_users["patient2"]  # type: ignore[misc]
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
+    doc_user, _ = staff_users["doctor"]
+    pat1_user, pat1_headers = staff_users["patient"]
+    _, pat2_headers = staff_users["patient2"]
+    _, recep_headers = staff_users["receptionist"]
 
     p1 = client.post(
         "/api/v1/patients",
@@ -305,13 +307,13 @@ def test_tc006_patient_ownership_and_telehealth_access(
 
 def test_tc007_and_tc008_allergy_rx_amendment_and_acid_dispensing_rollback(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
     db_session: Session,
 ) -> None:
     """TC-007 & TC-008: Allergy Warning, Finalized EMR Amendment, ACID Dispensing & Expired/Low-Stock Rollback (409)။"""
-    doc_user, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    _, nurse_headers = staff_users["nurse"]  # type: ignore[misc]
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
+    doc_user, doc_headers = staff_users["doctor"]
+    _, nurse_headers = staff_users["nurse"]
+    _, admin_headers = staff_users["admin"]
 
     pat = client.post(
         "/api/v1/patients",
@@ -486,16 +488,16 @@ def test_tc007_and_tc008_allergy_rx_amendment_and_acid_dispensing_rollback(
 
 def test_tc010_tc011_tc021_sync_idempotency_conflicts_and_pagination(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-010, TC-011 & TC-021: Idempotency Replay/Mismatch, Optimistic Conflict & Monotonic `change_seq` Pagination။"""
-    doc_user, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
+    doc_user, doc_headers = staff_users["doctor"]
+    _, recep_headers = staff_users["receptionist"]
 
     pat_id = str(uuid4())
     enc_id = str(uuid4())
     idem_key = str(uuid4())
-    push_items = [
+    push_items: list[dict[str, Any]] = [
         {
             "entity_type": "PATIENT",
             "entity_id": pat_id,
@@ -613,12 +615,12 @@ def test_tc010_tc011_tc021_sync_idempotency_conflicts_and_pagination(
 
 def test_tc020_and_tc023_audit_immutability_and_refresh_replay(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
     db_session: Session,
 ) -> None:
     """TC-020 & TC-023: Immutable `audit_logs`, Admin RBAC & Refresh Token Replay Family Revocation။"""
-    _, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
+    _, doc_headers = staff_users["doctor"]
+    _, admin_headers = staff_users["admin"]
 
     # TC-020: Non-admin denied /admin/audit-logs
     assert client.get("/api/v1/admin/audit-logs", headers=doc_headers).status_code == 403

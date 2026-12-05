@@ -121,6 +121,12 @@ def create_appointment(
     _check_doctor_overlap(db, payload.doctor_id, scheduled_utc, payload.duration_minutes)
 
     appt_id = payload.id or uuid4()
+    if payload.id is not None and db.get(Appointment, appt_id) is not None:
+        raise AppError(
+            status_code=409,
+            code="APPOINTMENT_ID_EXISTS",
+            message="ဤ Appointment UUID ရှိပြီးသား ဖြစ်ပါသည်။",
+        )
     appt = Appointment(
         id=appt_id,
         patient_id=payload.patient_id,
@@ -364,6 +370,24 @@ def reschedule_appointment(
         before_after={
             "before": before,
             "after": {"scheduled_at": appt.scheduled_at.isoformat(), "doctor_id": str(appt.doctor_id)},
+        },
+    )
+    record_sync_change(
+        db=db,
+        entity_type="APPOINTMENT",
+        entity_id=appt.id,
+        operation="UPSERT",
+        version=appt.version,
+        payload_snapshot={
+            "id": str(appt.id),
+            "patient_id": str(appt.patient_id),
+            "doctor_id": str(appt.doctor_id),
+            "scheduled_at": appt.scheduled_at.isoformat(),
+            "duration_minutes": appt.duration_minutes,
+            "visit_type": appt.visit_type,
+            "status": appt.status,
+            "queue_number": appt.queue_number,
+            "version": appt.version,
         },
     )
     db.commit()

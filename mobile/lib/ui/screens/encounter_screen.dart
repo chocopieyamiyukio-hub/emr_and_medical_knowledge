@@ -15,6 +15,7 @@ import '../../models/medicine_model.dart';
 import '../../models/patient_model.dart';
 import '../../models/prescription_model.dart';
 import '../../models/user_model.dart';
+import '../../repositories/auth_repository.dart';
 import '../../repositories/pharmacy_repository.dart';
 import '../widgets/allergy_banner.dart';
 
@@ -44,31 +45,92 @@ class _EncounterScreenState extends State<EncounterScreen> {
   }
 
   Future<void> _createEncounterDialog() async {
+    final isDoctor = widget.currentUser.hasRole('DOCTOR');
+    final authRepo = context.read<AuthRepository>();
+    List<Map<String, dynamic>> doctors = const [];
+    if (!isDoctor) {
+      try {
+        doctors = await authRepo.fetchDoctors();
+      } catch (_) {}
+      if (!mounted) return;
+    }
+
+    var selectedDoctorId = isDoctor
+        ? widget.currentUser.id
+        : (doctors.isNotEmpty ? doctors.first['id'] as String : '');
+    final docManualCtrl = TextEditingController(text: selectedDoctorId);
     final complaintCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Start Clinical Encounter'),
-        content: TextField(
-          controller: complaintCtrl,
-          decoration: const InputDecoration(labelText: 'Chief Complaint'),
-          maxLines: 3,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Start Clinical Encounter'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isDoctor) ...[
+                    if (doctors.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedDoctorId,
+                        decoration: const InputDecoration(labelText: 'Attending Doctor *'),
+                        items: doctors
+                            .map(
+                              (d) => DropdownMenuItem<String>(
+                                value: d['id'] as String,
+                                child: Text('${d['full_name']}'),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => setLocal(() => selectedDoctorId = v ?? ''),
+                      )
+                    else
+                      TextFormField(
+                        controller: docManualCtrl,
+                        decoration: const InputDecoration(labelText: 'Attending Doctor UUID *'),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Doctor UUID ထည့်ပါ' : null,
+                      ),
+                    const SizedBox(height: 8),
+                  ],
+                  TextFormField(
+                    controller: complaintCtrl,
+                    decoration: const InputDecoration(labelText: 'Chief Complaint *'),
+                    maxLines: 3,
+                    validator: (v) =>
+                        (v == null || v.trim().length < 2) ? 'Chief Complaint ထည့်ပါ' : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Create'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
-        ],
       ),
     );
-    if (ok == true && mounted && complaintCtrl.text.trim().isNotEmpty) {
+    final doctorId = isDoctor
+        ? widget.currentUser.id
+        : (doctors.isNotEmpty ? selectedDoctorId : docManualCtrl.text.trim());
+    if (ok == true && mounted && complaintCtrl.text.trim().isNotEmpty && doctorId.isNotEmpty) {
       context.read<EncounterBloc>().add(
             EncounterCreated(
               patientId: widget.patient.id,
-              doctorId: widget.currentUser.id,
+              doctorId: doctorId,
               chiefComplaint: complaintCtrl.text,
             ),
           );
-      context.read<SyncBloc>().add(const SyncOutboxRefreshed());
     }
   }
 
@@ -184,11 +246,11 @@ class _EncounterScreenState extends State<EncounterScreen> {
               heightCm: double.tryParse(htCtrl.text),
             ),
           );
-      context.read<SyncBloc>().add(const SyncOutboxRefreshed());
     }
   }
 
   Future<void> _diagnosisOrAmendDialog(EncounterModel enc, {required bool isAmend}) async {
+    final formKey = GlobalKey<FormState>();
     final diagCtrl = TextEditingController();
     final planCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
@@ -200,35 +262,59 @@ class _EncounterScreenState extends State<EncounterScreen> {
         builder: (ctx, setLocal) => AlertDialog(
           title: Text(isAmend ? 'Audited Amendment (v${enc.version})' : 'Diagnosis & Plan'),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isAmend)
-                  TextField(
-                    controller: reasonCtrl,
-                    decoration: const InputDecoration(labelText: 'Amendment Reason (Required)'),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isAmend)
+                    TextFormField(
+                      controller: reasonCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Amendment Reason (Required, >=3 chars)',
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().length < 3) ? 'အနည်းဆုံး ၃ လုံး ထည့်ပါ' : null,
+                    ),
+                  TextFormField(
+                    controller: diagCtrl,
+                    decoration: const InputDecoration(labelText: 'Clinical Diagnosis'),
+                    validator: (v) {
+                      final clean = v?.trim() ?? '';
+                      if (!isAmend && clean.length < 2) {
+                        return 'Diagnosis ထည့်ပါ (>=2 chars)';
+                      }
+                      if (isAmend &&
+                          clean.isEmpty &&
+                          planCtrl.text.trim().isEmpty) {
+                        return 'Diagnosis သို့မဟုတ် Plan တစ်ခုခုထည့်ပါ';
+                      }
+                      return null;
+                    },
                   ),
-                TextField(
-                  controller: diagCtrl,
-                  decoration: const InputDecoration(labelText: 'Clinical Diagnosis'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: planCtrl,
-                  decoration: const InputDecoration(labelText: 'Treatment Plan'),
-                ),
-                if (!isAmend)
-                  CheckboxListTile(
-                    value: finalize,
-                    onChanged: (v) => setLocal(() => finalize = v ?? false),
-                    title: const Text('Finalize Encounter'),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: planCtrl,
+                    decoration: const InputDecoration(labelText: 'Treatment Plan'),
                   ),
-              ],
+                  if (!isAmend)
+                    CheckboxListTile(
+                      value: finalize,
+                      onChanged: (v) => setLocal(() => finalize = v ?? false),
+                      title: const Text('Finalize Encounter'),
+                    ),
+                ],
+              ),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: const Text('Save'),
+            ),
           ],
         ),
       ),
@@ -241,7 +327,7 @@ class _EncounterScreenState extends State<EncounterScreen> {
                 encounterId: enc.id,
                 patientId: widget.patient.id,
                 baseVersion: enc.version,
-                reason: reasonCtrl.text.trim().isEmpty ? 'Clinical update' : reasonCtrl.text.trim(),
+                reason: reasonCtrl.text.trim(),
                 diagnosisDescription: diagCtrl.text.trim(),
                 treatmentPlan: planCtrl.text.trim(),
               ),
@@ -372,6 +458,7 @@ class _EncounterScreenState extends State<EncounterScreen> {
     final doseCtrl = TextEditingController(text: '1 tab after meal');
     final freqCtrl = TextEditingController(text: 'BID');
     final daysCtrl = TextEditingController(text: '5');
+    final formKey = GlobalKey<FormState>();
     final qtyCtrl = TextEditingController(text: '10');
     final notesCtrl = TextEditingController();
 
@@ -383,88 +470,111 @@ class _EncounterScreenState extends State<EncounterScreen> {
           return AlertDialog(
             title: const Text('Create Prescription (Doctor Only)'),
             content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AllergyBanner(
-                    allergies: widget.patient.allergies.map((a) => a.allergenName).toList(),
-                    lang: widget.lang,
-                  ),
-                  if (medicines.isNotEmpty)
-                    DropdownButtonFormField<MedicineModel>(
-                      initialValue: selectedMed,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Select Medicine (FR-PHARM)'),
-                      items: medicines
-                          .map(
-                            (m) => DropdownMenuItem<MedicineModel>(
-                              value: m,
-                              child: Text(
-                                '${m.name} (${m.genericName} ${m.strength}) · Stock: ${m.stockQty}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) => setLocal(() {
-                        selectedMed = val;
-                        medIdCtrl.text = val?.id ?? '';
-                      }),
-                    )
-                  else
-                    TextField(
-                      controller: medIdCtrl,
-                      decoration: const InputDecoration(labelText: 'Medicine UUID'),
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AllergyBanner(
+                      allergies: widget.patient.allergies.map((a) => a.allergenName).toList(),
+                      lang: widget.lang,
                     ),
-                  if (allergyHits.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.dangerBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.dangerRed),
+                    if (medicines.isNotEmpty)
+                      DropdownButtonFormField<MedicineModel>(
+                        initialValue: selectedMed,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Select Medicine (FR-PHARM)'),
+                        items: medicines
+                            .map(
+                              (m) => DropdownMenuItem<MedicineModel>(
+                                value: m,
+                                child: Text(
+                                  '${m.name} (${m.genericName} ${m.strength}) · Stock: ${m.stockQty}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) => setLocal(() {
+                          selectedMed = val;
+                          medIdCtrl.text = val?.id ?? '';
+                        }),
+                        validator: (val) => val == null ? 'ဆေးဝါးရွေးချယ်ပါ' : null,
+                      )
+                    else
+                      TextFormField(
+                        controller: medIdCtrl,
+                        decoration: const InputDecoration(labelText: 'Medicine UUID *'),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Medicine UUID ထည့်ပါ' : null,
                       ),
-                      child: Text(
-                        'Allergy Cross-Check Alert: ${allergyHits.join(', ')}\n'
-                        'Non-blocking warning — ဆရာဝန်၏ ဆေးပညာဆုံးဖြတ်ချက်ဖြင့် Override Justification ထည့်သွင်းနိုင်ပါသည်။',
-                        style: const TextStyle(
-                          color: AppColors.dangerRed,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
+                    if (allergyHits.isNotEmpty)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.dangerRed),
+                        ),
+                        child: Text(
+                          'Allergy Cross-Check Alert: ${allergyHits.join(', ')}\n'
+                          'Non-blocking warning — ဆရာဝန်၏ ဆေးပညာဆုံးဖြတ်ချက်ဖြင့် Override Justification ထည့်သွင်းနိုင်ပါသည်။',
+                          style: const TextStyle(
+                            color: AppColors.dangerRed,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: doseCtrl,
+                      decoration: const InputDecoration(labelText: 'Dosage Instructions *'),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'ဆေးပမာဏညွှန်ကြားချက်ထည့်ပါ' : null,
                     ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: doseCtrl,
-                    decoration: const InputDecoration(labelText: 'Dosage Instructions'),
-                  ),
-                  TextField(
-                    controller: freqCtrl,
-                    decoration: const InputDecoration(labelText: 'Frequency'),
-                  ),
-                  TextField(
-                    controller: daysCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Duration (days)'),
-                  ),
-                  TextField(
-                    controller: qtyCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Quantity (>0)'),
-                  ),
-                  TextField(
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(labelText: 'Notes / Clinical Justification (Optional)'),
-                  ),
-                ],
+                    TextFormField(
+                      controller: freqCtrl,
+                      decoration: const InputDecoration(labelText: 'Frequency *'),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'သောက်သုံးရမည့်အကြိမ်ထည့်ပါ' : null,
+                    ),
+                    TextFormField(
+                      controller: daysCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Duration (days > 0)'),
+                      validator: (v) {
+                        final d = int.tryParse(v?.trim() ?? '');
+                        return (d == null || d <= 0) ? '0 ထက်ကြီးသော ရက်ထည့်ပါ' : null;
+                      },
+                    ),
+                    TextFormField(
+                      controller: qtyCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Quantity (>0)'),
+                      validator: (v) {
+                        final q = int.tryParse(v?.trim() ?? '');
+                        return (q == null || q <= 0) ? '0 ထက်ကြီးသော အရေအတွက်ထည့်ပါ' : null;
+                      },
+                    ),
+                    TextFormField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(labelText: 'Notes / Clinical Justification (Optional)'),
+                    ),
+                  ],
+                ),
               ),
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create Rx')),
+              FilledButton(
+                onPressed: () {
+                  if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+                },
+                child: const Text('Create Rx'),
+              ),
             ],
           );
         },
@@ -484,8 +594,8 @@ class _EncounterScreenState extends State<EncounterScreen> {
                 medicineId: medicineId,
                 dosageInstructions: doseCtrl.text.trim(),
                 frequency: freqCtrl.text.trim(),
-                durationDays: int.tryParse(daysCtrl.text) ?? 5,
-                quantity: int.tryParse(qtyCtrl.text) ?? 10,
+                durationDays: int.parse(daysCtrl.text.trim()),
+                quantity: int.parse(qtyCtrl.text.trim()),
               ),
             ],
           );
@@ -493,30 +603,38 @@ class _EncounterScreenState extends State<EncounterScreen> {
   }
 
   Future<void> _voidPrescriptionDialog(PrescriptionModel rx) async {
+    final formKey = GlobalKey<FormState>();
     final reasonCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Void Prescription (FR-RX-009)'),
-        content: TextField(
-          controller: reasonCtrl,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Void Reason (Required, >=3 chars)',
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: reasonCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Void Reason (Required, >=3 chars)',
+            ),
+            validator: (v) =>
+                (v == null || v.trim().length < 3) ? 'အနည်းဆုံး ၃ လုံး ထည့်ပါ' : null,
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.dangerRed),
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
             child: const Text('Void Rx'),
           ),
         ],
       ),
     );
 
-    if (ok == true && mounted && reasonCtrl.text.trim().length >= 3) {
+    if (ok == true && mounted) {
       context.read<PrescriptionCubit>().voidRx(
             rx.id,
             widget.patient.id,
@@ -540,9 +658,26 @@ class _EncounterScreenState extends State<EncounterScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<EncounterBloc, EncounterState>(
+            listener: (context, state) {
+              if (state is EncounterLoaded) {
+                context.read<SyncBloc>().add(const SyncOutboxRefreshed());
+              }
+            },
+          ),
+          BlocListener<PrescriptionCubit, PrescriptionState>(
+            listener: (context, state) {
+              if (state is PrescriptionLoaded) {
+                context.read<SyncBloc>().add(const SyncOutboxRefreshed());
+              }
+            },
+          ),
+        ],
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
           AllergyBanner(
             allergies: widget.patient.allergies.map((a) => a.allergenName).toList(),
             lang: widget.lang,
@@ -695,7 +830,7 @@ class _EncounterScreenState extends State<EncounterScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Rx ${rx.id.substring(0, 8)} · ${rx.status}',
+                                  'Rx ${AppStrings.shortId(rx.id)} · ${rx.status}',
                                   style: const TextStyle(fontWeight: FontWeight.bold),
                                 ),
                                 if (rx.allergyWarnings.isNotEmpty)
@@ -704,7 +839,8 @@ class _EncounterScreenState extends State<EncounterScreen> {
                                     padding: const EdgeInsets.all(8),
                                     color: AppColors.dangerBg,
                                     child: Text(
-                                      '${rx.allergyWarnings.first['message']}\n${rx.allergyDisclaimer}',
+                                      '${rx.allergyWarnings.map((w) => w['message'] ?? w.toString()).join('\n')}'
+                                      '${rx.allergyDisclaimer.isNotEmpty ? '\n${rx.allergyDisclaimer}' : ''}',
                                       style: const TextStyle(color: AppColors.dangerRed, fontSize: 12),
                                     ),
                                   ),
@@ -749,6 +885,7 @@ class _EncounterScreenState extends State<EncounterScreen> {
             },
           ),
         ],
+      ),
       ),
     );
   }

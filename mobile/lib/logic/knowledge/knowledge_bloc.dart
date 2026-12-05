@@ -66,10 +66,18 @@ class KnowledgeBloc extends Bloc<KnowledgeEvent, KnowledgeState> {
     final prev = state;
     try {
       final count = await _repo.downloadPack(event.packId);
+      final cachedIds = await _repo.getCachedVersionIds();
       if (prev is KnowledgeLoaded) {
+        final updatedArticles = prev.articles
+            .map(
+              (a) => cachedIds.contains(a.versionId)
+                  ? a.copyWith(isCachedOffline: true)
+                  : a,
+            )
+            .toList();
         emit(KnowledgeLoaded(
           categories: prev.categories,
-          articles: prev.articles,
+          articles: updatedArticles,
           packs: prev.packs,
           noticeMessage: 'Offline Pack ($count articles) SHA-256 စစ်ဆေးပြီး ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ။',
         ));
@@ -86,21 +94,25 @@ class KnowledgeBloc extends Bloc<KnowledgeEvent, KnowledgeState> {
     Emitter<KnowledgeState> emit,
   ) async {
     final prev = state;
-    await _repo.saveArticleOffline(event.article);
-    if (prev is KnowledgeLoaded) {
-      final updated = prev.articles
-          .map(
-            (a) => a.versionId == event.article.versionId
-                ? a.copyWith(isCachedOffline: true)
-                : a,
-          )
-          .toList();
-      emit(KnowledgeLoaded(
-        categories: prev.categories,
-        articles: updated,
-        packs: prev.packs,
-        noticeMessage: 'ဆောင်းပါးကို Offline ဖတ်ရှုနိုင်ရန် သိမ်းဆည်းပြီးပါပြီ။',
-      ));
+    try {
+      await _repo.saveArticleOffline(event.article);
+      if (prev is KnowledgeLoaded) {
+        final updated = prev.articles
+            .map(
+              (a) => a.versionId == event.article.versionId
+                  ? a.copyWith(isCachedOffline: true)
+                  : a,
+            )
+            .toList();
+        emit(KnowledgeLoaded(
+          categories: prev.categories,
+          articles: updated,
+          packs: prev.packs,
+          noticeMessage: 'ဆောင်းပါးကို Offline ဖတ်ရှုနိုင်ရန် သိမ်းဆည်းပြီးပါပြီ။',
+        ));
+      }
+    } catch (e) {
+      emit(KnowledgeError(e.toString()));
     }
   }
 
@@ -109,20 +121,24 @@ class KnowledgeBloc extends Bloc<KnowledgeEvent, KnowledgeState> {
     Emitter<KnowledgeState> emit,
   ) async {
     final prev = state;
-    await _repo.toggleBookmark(event.articleId, event.bookmarked);
-    if (prev is KnowledgeLoaded) {
-      final updated = prev.articles
-          .map(
-            (a) => a.articleId == event.articleId
-                ? a.copyWith(isBookmarked: event.bookmarked)
-                : a,
-          )
-          .toList();
-      emit(KnowledgeLoaded(
-        categories: prev.categories,
-        articles: updated,
-        packs: prev.packs,
-      ));
+    try {
+      await _repo.toggleBookmark(event.articleId, event.bookmarked);
+      if (prev is KnowledgeLoaded) {
+        final updated = prev.articles
+            .map(
+              (a) => a.articleId == event.articleId
+                  ? a.copyWith(isBookmarked: event.bookmarked)
+                  : a,
+            )
+            .toList();
+        emit(KnowledgeLoaded(
+          categories: prev.categories,
+          articles: updated,
+          packs: prev.packs,
+        ));
+      }
+    } catch (e) {
+      emit(KnowledgeError(e.toString()));
     }
   }
 
@@ -130,15 +146,21 @@ class KnowledgeBloc extends Bloc<KnowledgeEvent, KnowledgeState> {
     KnowledgeDeltaSynced event,
     Emitter<KnowledgeState> emit,
   ) async {
-    final count = await _repo.syncKnowledgeDelta();
-    final cats = await _repo.listCategories();
-    final articles = await _repo.listArticles();
-    final packs = await _repo.listPacks();
-    emit(KnowledgeLoaded(
-      categories: cats,
-      articles: articles,
-      packs: packs,
-      noticeMessage: 'Knowledge Delta Sync ပြီးစီးပါပြီ ($count updates)။',
-    ));
+    try {
+      final count = await _repo.syncKnowledgeDelta();
+      final cats = await _repo.listCategories();
+      final articles = await _repo.listArticles();
+      final packs = await _repo.listPacks();
+      emit(KnowledgeLoaded(
+        categories: cats,
+        articles: articles,
+        packs: packs,
+        noticeMessage: 'Knowledge Delta Sync ပြီးစီးပါပြီ ($count updates)။',
+      ));
+    } on ApiException catch (e) {
+      emit(KnowledgeError(e.message));
+    } catch (e) {
+      emit(KnowledgeError(e.toString()));
+    }
   }
 }

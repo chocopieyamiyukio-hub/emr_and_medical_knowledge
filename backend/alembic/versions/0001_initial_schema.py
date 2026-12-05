@@ -8,11 +8,11 @@ Create Date: 2026-12-03
 from collections.abc import Sequence
 from uuid import uuid4
 
-from alembic import op
 import sqlalchemy as sa
 
-from app.config.database import Base
 import app.models  # noqa: F401
+from alembic import op
+from app.config.database import Base
 
 revision: str = "0001_initial_schema"
 down_revision: str | Sequence[str] | None = None

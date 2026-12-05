@@ -86,7 +86,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
                   controller: dobCtrl,
                   decoration: const InputDecoration(labelText: 'DOB (YYYY-MM-DD)'),
                   validator: (v) =>
-                      (v == null || v.trim().length != 10) ? 'YYYY-MM-DD ပုံစံထည့်ပါ' : null,
+                      !AppStrings.isValidIsoDate(v) ? 'YYYY-MM-DD ပုံစံမှန်ကန်စွာ ထည့်ပါ' : null,
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -156,7 +156,6 @@ class _PatientsScreenState extends State<PatientsScreen> {
               allergies: allergies,
             ),
           );
-      context.read<SyncBloc>().add(const SyncOutboxRefreshed());
     }
   }
 
@@ -324,7 +323,12 @@ class _PatientsScreenState extends State<PatientsScreen> {
             ),
           ),
         Expanded(
-          child: BlocBuilder<PatientBloc, PatientState>(
+          child: BlocConsumer<PatientBloc, PatientState>(
+            listener: (context, state) {
+              if (state is PatientListLoaded) {
+                context.read<SyncBloc>().add(const SyncOutboxRefreshed());
+              }
+            },
             builder: (context, state) {
               if (state is PatientLoading) {
                 return const Center(child: CircularProgressIndicator());
@@ -333,10 +337,27 @@ class _PatientsScreenState extends State<PatientsScreen> {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text(
-                      state.message,
-                      style: const TextStyle(color: AppColors.dangerRed),
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          state.message,
+                          style: const TextStyle(color: AppColors.dangerRed),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () {
+                            context.read<PatientBloc>().add(
+                                  _isPatientOnly
+                                      ? const MyPatientProfileRequested()
+                                      : PatientsSearched(query: _searchCtrl.text),
+                                );
+                          },
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
                     ),
                   ),
                 );

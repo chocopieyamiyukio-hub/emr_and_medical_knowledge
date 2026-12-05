@@ -378,6 +378,26 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant KnowledgeHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lang != widget.lang) {
+      final q = _searchCtrl.text.trim();
+      if (q.isNotEmpty) {
+        context.read<KnowledgeBloc>().add(
+              KnowledgeSearched(query: q, languageCode: widget.lang),
+            );
+      } else {
+        context.read<KnowledgeBloc>().add(
+              KnowledgeHubLoaded(
+                categorySlug: _selectedCategory,
+                languageCode: widget.lang,
+              ),
+            );
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -498,13 +518,32 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                     const SizedBox(width: 8),
                     FilledButton(
                       onPressed: () async {
-                        if (fbCtrl.text.trim().isEmpty) return;
-                        await context.read<KnowledgeRepository>().submitFeedback(
-                              versionId: art.versionId,
-                              languageCode: art.languageCode,
-                              message: fbCtrl.text.trim(),
-                            );
-                        if (ctx.mounted) Navigator.pop(ctx);
+                        final msg = fbCtrl.text.trim();
+                        if (msg.length < 3) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Feedback ကို အနည်းဆုံး ၃ လုံး ရေးသားပါ။'),
+                            ),
+                          );
+                          return;
+                        }
+                        final repo = context.read<KnowledgeRepository>();
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await repo.submitFeedback(
+                            versionId: art.versionId,
+                            languageCode: art.languageCode,
+                            message: msg,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('Feedback ပေးပို့ပြီးပါပြီ။')),
+                          );
+                        } on ApiException catch (e) {
+                          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                        } catch (e) {
+                          messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+                        }
                       },
                       child: const Text('Send'),
                     ),
@@ -573,7 +612,30 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                   }
                   if (state is KnowledgeError) {
                     return Center(
-                      child: Text(state.message, style: const TextStyle(color: AppColors.dangerRed)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              state.message,
+                              style: const TextStyle(color: AppColors.dangerRed),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: () => context.read<KnowledgeBloc>().add(
+                                    KnowledgeHubLoaded(
+                                      categorySlug: _selectedCategory,
+                                      languageCode: widget.lang,
+                                    ),
+                                  ),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   }
                   if (state is KnowledgeLoaded) {

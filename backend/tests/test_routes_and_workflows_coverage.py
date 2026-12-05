@@ -2,17 +2,27 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
 from uuid import uuid4
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from app.config.security import scrub_sensitive_data
+from app.config.security import SensitiveDataLoggingFilter, scrub_sensitive_data
+from app.config.telehealth import OpenAICompatibleLLMProvider, RetrievedChunkContext
+from app.models.user_model import User
+from app.seed import seed_initial_data
+from tests.conftest import CreateUserFn
 
 
 def test_auth_register_me_doctors_and_logout_flow(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """FR-AUTH-001, 005, 006: Register, /me GET & PATCH, /doctors နှင့် Logout Revocation။"""
     reg = client.post(
@@ -66,12 +76,12 @@ def test_auth_register_me_doctors_and_logout_flow(
 
 def test_admin_users_settings_and_patient_crud_workflows(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """FR-ADMIN-001, 004 & FR-PAT-003..009: Admin User/Settings CRUD, Patient Search/Update/Allergy/Me/Delete။"""
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
-    doc_user, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    pat_user, pat_headers = staff_users["patient"]  # type: ignore[misc]
+    _, admin_headers = staff_users["admin"]
+    doc_user, doc_headers = staff_users["doctor"]
+    pat_user, pat_headers = staff_users["patient"]
 
     # Admin creates and updates a new Nurse user
     created_u = client.post(
@@ -177,15 +187,15 @@ def test_admin_users_settings_and_patient_crud_workflows(
 
 def test_pharmacy_catalog_knowledge_engagement_and_sync_sub_entities(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """FR-PHARM, FR-KH Engagement, AI Conversations နှင့် Sync Child Entities Coverage Tests။"""
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
-    doc_user, doc_headers = staff_users["doctor"]  # type: ignore[misc]
-    _, author_headers = staff_users["author"]  # type: ignore[misc]
-    _, reviewer_headers = staff_users["reviewer"]  # type: ignore[misc]
-    _, publisher_headers = staff_users["publisher"]  # type: ignore[misc]
-    _, pat_headers = staff_users["patient"]  # type: ignore[misc]
+    _, admin_headers = staff_users["admin"]
+    doc_user, doc_headers = staff_users["doctor"]
+    _, author_headers = staff_users["author"]
+    _, reviewer_headers = staff_users["reviewer"]
+    _, publisher_headers = staff_users["publisher"]
+    _, pat_headers = staff_users["patient"]
 
     # Medicine CRUD & Adjust
     med = client.post(
@@ -414,3 +424,264 @@ def test_pharmacy_catalog_knowledge_engagement_and_sync_sub_entities(
     assert push.status_code == 200
     assert all(r["status"] == "SYNCED" for r in push.json()["results"])
     assert client.get(f"/api/v1/sync/status?device_id={dev_id}", headers=doc_headers).status_code == 200
+
+
+def test_security_log_filter_and_llm_citation_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """NFR-SEC-008: Logging Filter args scrubbing နှင့် External LLM Citation Hallucination Abstention။"""
+    log_filter = SensitiveDataLoggingFilter()
+    tuple_rec = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="Token=%s phone=%s",
+        args=("Bearer secretToken12345", "09123456789"),
+        exc_info=None,
+    )
+    assert log_filter.filter(tuple_rec)
+    assert tuple_rec.args == ("Bearer [REDACTED]", "[PHONE_REDACTED]")
+
+    dict_rec = logging.LogRecord(
+        name="test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="auth=%(secret)s",
+        args=({"secret": "refresh_token='my_secret_value_123'"},),
+        exc_info=None,
+    )
+    assert log_filter.filter(dict_rec)
+    assert isinstance(dict_rec.args, dict)
+    assert "my_secret_value_123" not in dict_rec.args["secret"]
+    assert "[REDACTED]" in dict_rec.args["secret"]
+
+    def _fake_post(*args: Any, **kwargs: Any) -> SimpleNamespace:
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {
+                "choices": [{"message": {"content": "Uncited claim without chunk UUID."}}]
+            },
+        )
+
+    monkeypatch.setattr(httpx, "post", _fake_post)
+    provider = OpenAICompatibleLLMProvider(
+        api_url="https://llm.local/v1",
+        api_key="test-key",
+        model_name="test-model",
+    )
+    chunk = RetrievedChunkContext(
+        chunk_id=uuid4(),
+        article_id=uuid4(),
+        version_id=uuid4(),
+        version_number=1,
+        language_code="en",
+        title="Fever",
+        source_organization="WHO",
+        source_url=None,
+        last_reviewed_at=None,
+        chunk_text="Drink fluids for mild fever.",
+        rrf_score=0.9,
+    )
+    _, cited = provider.generate_grounded_answer("What about fever?", [chunk], "en")
+    assert cited == []
+
+
+def test_sync_and_auth_regression_guards(
+    client: TestClient,
+    create_user: CreateUserFn,
+) -> None:
+    """Logout expired refresh tolerance, Sync Overlap/Finalized/Rx-Items & Receptionist Pull block။"""
+    _, admin_headers = create_user("regadmin@clinic.mm", ["ADMIN"], full_name="Admin Reg")
+    doc_user, doc_headers = create_user("regdoc@clinic.mm", ["DOCTOR"], full_name="Dr. Reg")
+    rec_user, rec_headers = create_user("regrec@clinic.mm", ["RECEPTIONIST"], full_name="Rec Reg")
+    assert rec_user.id != doc_user.id
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "expuser@clinic.mm",
+            "password": "StrongPassword123!",
+            "full_name": "Exp User",
+            "phone": "0922334455",
+        },
+    )
+    assert reg.status_code == 201
+    access_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    logout_bad_refresh = client.post(
+        "/api/v1/auth/logout",
+        headers=access_headers,
+        json={"refresh_token": "malformed.expired.token"},
+    )
+    assert logout_bad_refresh.status_code == 200
+
+    med_res = client.post(
+        "/api/v1/medicines",
+        headers=admin_headers,
+        json={
+            "name": "Amoxil",
+            "generic_name": "Amoxicillin",
+            "strength": "500mg",
+            "formulation": "Capsule",
+            "unit": "capsule",
+            "unit_price": "250.00",
+            "reorder_level": 5,
+            "initial_stock_qty": 20,
+            "batch_number": "AMX-01",
+            "expiry_date": (date.today() + timedelta(days=365)).isoformat(),
+        },
+    )
+    assert med_res.status_code == 201
+    med_id = med_res.json()["id"]
+
+    pat_res = client.post(
+        "/api/v1/patients",
+        headers=doc_headers,
+        json={
+            "full_name": "Sync Guard Patient",
+            "dob": "1991-03-14",
+            "gender": "FEMALE",
+            "phone": "0977112233",
+            "allergies": [{"allergen_name": "Penicillin", "severity": "SEVERE"}],
+        },
+    )
+    assert pat_res.status_code == 201
+    pat_id = pat_res.json()["id"]
+
+    slot = (datetime.now(UTC) + timedelta(days=4)).replace(microsecond=0)
+    appt1 = client.post(
+        "/api/v1/appointments",
+        headers=doc_headers,
+        json={
+            "patient_id": pat_id,
+            "doctor_id": str(doc_user.id),
+            "scheduled_at": slot.isoformat(),
+            "duration_minutes": 30,
+        },
+    )
+    assert appt1.status_code == 201
+
+    enc = client.post(
+        "/api/v1/encounters",
+        headers=doc_headers,
+        json={
+            "patient_id": pat_id,
+            "doctor_id": str(doc_user.id),
+            "chief_complaint": "Fever and sore throat",
+        },
+    )
+    assert enc.status_code == 201
+    enc_id = enc.json()["id"]
+
+    finalized = client.post(
+        f"/api/v1/encounters/{enc_id}/diagnoses",
+        headers=doc_headers,
+        json={"description": "Pharyngitis", "finalize": True},
+    )
+    assert finalized.status_code == 201 and finalized.json()["status"] == "FINALIZED"
+
+    enc2 = client.post(
+        "/api/v1/encounters",
+        headers=doc_headers,
+        json={
+            "patient_id": pat_id,
+            "doctor_id": str(doc_user.id),
+            "chief_complaint": "Follow up",
+        },
+    ).json()
+
+    rx_sync_id = str(uuid4())
+    overlap_appt_id = str(uuid4())
+    push = client.post(
+        "/api/v1/sync/push",
+        headers=doc_headers,
+        json={
+            "idempotency_key": str(uuid4()),
+            "items": [
+                {
+                    "entity_type": "APPOINTMENT",
+                    "entity_id": overlap_appt_id,
+                    "operation": "UPSERT",
+                    "base_version": 0,
+                    "payload": {
+                        "patient_id": pat_id,
+                        "doctor_id": str(doc_user.id),
+                        "scheduled_at": (slot + timedelta(minutes=10)).isoformat(),
+                        "duration_minutes": 15,
+                    },
+                },
+                {
+                    "entity_type": "CLINICAL_ENCOUNTER",
+                    "entity_id": enc_id,
+                    "operation": "UPSERT",
+                    "base_version": finalized.json()["version"],
+                    "payload": {
+                        "patient_id": pat_id,
+                        "doctor_id": str(doc_user.id),
+                        "chief_complaint": "Illegal direct overwrite",
+                    },
+                },
+                {
+                    "entity_type": "PRESCRIPTION",
+                    "entity_id": rx_sync_id,
+                    "operation": "UPSERT",
+                    "base_version": 0,
+                    "payload": {
+                        "patient_id": pat_id,
+                        "encounter_id": enc2["id"],
+                        "items": [
+                            {
+                                "medicine_id": med_id,
+                                "dosage_instructions": "1 cap",
+                                "frequency": "TID",
+                                "duration_days": 5,
+                                "quantity": 15,
+                            }
+                        ],
+                    },
+                },
+            ],
+        },
+    )
+    assert push.status_code == 200
+    by_id = {r["entity_id"]: r for r in push.json()["results"]}
+    assert by_id[overlap_appt_id]["status"] == "CONFLICT"
+    assert by_id[overlap_appt_id]["error_code"] == "DOCTOR_SLOT_CONFLICT"
+    assert by_id[enc_id]["status"] == "CONFLICT"
+    assert by_id[enc_id]["error_code"] == "ENCOUNTER_FINALIZED"
+    assert by_id[rx_sync_id]["status"] == "SYNCED"
+
+    # Verify synced prescription persisted items and allergy cross-check warning
+    pat_rxs = client.get(f"/api/v1/patients/{pat_id}/prescriptions", headers=doc_headers)
+    assert pat_rxs.status_code == 200
+    synced_rx = next(r for r in pat_rxs.json() if r["id"] == rx_sync_id)
+    assert len(synced_rx["items"]) == 1
+    assert len(synced_rx["allergy_warnings"]) >= 1
+
+    # Add a vital sign online, then ensure receptionist sync/pull never leaks clinical records
+    vital_res = client.post(
+        f"/api/v1/encounters/{enc2['id']}/vitals",
+        headers=doc_headers,
+        json={"bp_systolic": 120, "bp_diastolic": 80},
+    )
+    assert vital_res.status_code == 201
+    rec_pull = client.get("/api/v1/sync/pull?cursor=0", headers=rec_headers)
+    assert rec_pull.status_code == 200
+    rec_types = {c["entity_type"] for c in rec_pull.json()["changes"]}
+    assert rec_types.isdisjoint({"CLINICAL_ENCOUNTER", "VITAL_SIGN", "CLINICAL_NOTE", "PRESCRIPTION"})
+
+
+def test_seed_initial_data_is_idempotent(db_session: Session) -> None:
+    """Starter RBAC users, patient profile, medicines နှင့် MVP knowledge seeding သည် idempotent ဖြစ်ကြောင်း စစ်ဆေးခြင်း။"""
+    first = seed_initial_data(db_session)
+    assert first["created_users"] == 5
+    assert first["created_patients"] == 1
+    assert first["created_medicines"] == 2
+    assert first["created_knowledge_versions"] == 18
+
+    second = seed_initial_data(db_session)
+    assert second["created_users"] == 0
+    assert second["created_patients"] == 0
+    assert second["created_medicines"] == 0
+    assert second["created_knowledge_versions"] == 0

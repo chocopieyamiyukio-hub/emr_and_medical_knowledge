@@ -315,6 +315,12 @@ def restock_medicine(
         db.add(batch)
         db.flush()
     else:
+        if batch.batch_qty > 0 and batch.expiry_date != payload.expiry_date:
+            raise AppError(
+                status_code=409,
+                code="BATCH_EXPIRY_MISMATCH",
+                message="တူညီသော Batch number အတွက် Expiry date မတူညီပါ；Batch number အသစ်အသုံးပြုပါ။",
+            )
         batch.batch_qty += payload.quantity
         batch.expiry_date = payload.expiry_date
 
@@ -475,6 +481,12 @@ def create_prescription(
 
     allergy_warnings = _check_allergy_conflicts(patient, medicines)
     rx_id = payload.id or uuid4()
+    if payload.id is not None and db.get(Prescription, rx_id) is not None:
+        raise AppError(
+            status_code=409,
+            code="PRESCRIPTION_ID_EXISTS",
+            message="ဤ Prescription UUID ရှိပြီးသား ဖြစ်ပါသည်။",
+        )
     status = "AUTHORIZED" if payload.authorize_immediately else "DRAFT"
     auth_at = datetime.now(UTC) if payload.authorize_immediately else None
 
@@ -596,6 +608,20 @@ def authorize_prescription(
         entity_type="PRESCRIPTION",
         entity_id=rx.id,
     )
+    record_sync_change(
+        db=db,
+        entity_type="PRESCRIPTION",
+        entity_id=rx.id,
+        operation="UPSERT",
+        version=rx.version,
+        payload_snapshot={
+            "id": str(rx.id),
+            "patient_id": str(rx.patient_id),
+            "encounter_id": str(rx.encounter_id),
+            "status": rx.status,
+            "version": rx.version,
+        },
+    )
     db.commit()
     db.refresh(rx)
     return _to_prescription_response(db, rx)
@@ -622,6 +648,12 @@ def dispense_prescription(
             status_code=409,
             code="PRESCRIPTION_NOT_AUTHORIZED",
             message="AUTHORIZED ဖြစ်ပြီးသား ဆေးညွှန်းကိုသာ ထုတ်ပေးနိုင်ပါသည်။",
+        )
+    if not rx.items:
+        raise AppError(
+            status_code=422,
+            code="EMPTY_PRESCRIPTION",
+            message="ဆေးဝါး Item မပါဝင်သော ဆေးညွှန်းကို ထုတ်ပေး၍မရပါ။",
         )
 
     today = date.today()
@@ -763,6 +795,20 @@ def dispense_prescription(
             entity_type="PRESCRIPTION",
             entity_id=rx.id,
         )
+        record_sync_change(
+            db=db,
+            entity_type="PRESCRIPTION",
+            entity_id=rx.id,
+            operation="UPSERT",
+            version=rx.version,
+            payload_snapshot={
+                "id": str(rx.id),
+                "patient_id": str(rx.patient_id),
+                "encounter_id": str(rx.encounter_id),
+                "status": rx.status,
+                "version": rx.version,
+            },
+        )
         db.commit()
     except AppError:
         # FR-PHARM-008 / TC-008: မည်သည့်အဆင့်မဆို ကျရှုံးပါက Transaction တစ်ခုလုံး Rollback (Partial update 0)
@@ -841,6 +887,20 @@ def void_prescription(
         entity_type="PRESCRIPTION",
         entity_id=rx.id,
         before_after={"was_dispensed": was_dispensed, "reason": payload.reason},
+    )
+    record_sync_change(
+        db=db,
+        entity_type="PRESCRIPTION",
+        entity_id=rx.id,
+        operation="UPSERT",
+        version=rx.version,
+        payload_snapshot={
+            "id": str(rx.id),
+            "patient_id": str(rx.patient_id),
+            "encounter_id": str(rx.encounter_id),
+            "status": rx.status,
+            "version": rx.version,
+        },
     )
     db.commit()
     db.refresh(rx)

@@ -46,7 +46,9 @@ class PatientRepository {
       final res = await _dioClient.client.get<Map<String, dynamic>>(
         ApiEndpoints.patientsMe,
       );
-      return PatientModel.fromJson(res.data!);
+      final pat = PatientModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPatients([pat], replaceRelations: true);
+      return pat;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
@@ -59,7 +61,7 @@ class PatientRepository {
           ApiEndpoints.patientById(patientId),
         );
         final pat = PatientModel.fromJson(res.data!);
-        await _clinicalDb.cacheServerPatients([pat]);
+        await _clinicalDb.cacheServerPatients([pat], replaceRelations: true);
         return pat;
       } on DioException catch (e) {
         if (e.response?.statusCode == 403 || e.response?.statusCode == 404) {
@@ -109,7 +111,7 @@ class PatientRepository {
           },
         );
         final saved = PatientModel.fromJson(res.data!);
-        await _clinicalDb.cacheServerPatients([saved]);
+        await _clinicalDb.cacheServerPatients([saved], replaceRelations: true);
         return saved;
       } on DioException catch (e) {
         if (e.response?.statusCode != null && e.response!.statusCode! >= 400 && e.response!.statusCode! < 500) {
@@ -162,7 +164,9 @@ class PatientRepository {
           'reason': reason,
         },
       );
-      return PatientModel.fromJson(res.data!);
+      final merged = PatientModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPatients([merged], replaceRelations: true);
+      return merged;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }

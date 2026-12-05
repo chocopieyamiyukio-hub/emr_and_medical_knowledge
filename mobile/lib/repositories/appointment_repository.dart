@@ -33,14 +33,19 @@ class AppointmentRepository {
             if (queueOnly) 'queue_only': true,
           },
         );
-        return (res.data ?? const [])
+        final list = (res.data ?? const [])
             .map((e) => AppointmentModel.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
+        await _clinicalDb.cacheServerAppointments(list);
+        return list;
       } on DioException catch (e) {
         if (e.response?.statusCode == 403) throw _dioClient.parseError(e);
       }
     }
-    return _clinicalDb.getLocalAppointments();
+    return _clinicalDb.getLocalAppointments(
+      patientId: patientId,
+      queueOnly: queueOnly,
+    );
   }
 
   Future<AppointmentModel> createAppointment({
@@ -67,7 +72,9 @@ class AppointmentRepository {
               'reason_for_visit': reasonForVisit,
           },
         );
-        return AppointmentModel.fromJson(res.data!);
+        final created = AppointmentModel.fromJson(res.data!);
+        await _clinicalDb.cacheServerAppointments([created]);
+        return created;
       } on DioException catch (e) {
         if (e.response?.statusCode != null &&
             e.response!.statusCode! >= 400 &&
@@ -99,7 +106,9 @@ class AppointmentRepository {
         ApiEndpoints.appointmentStatus(appointmentId),
         data: {'status': nextStatus},
       );
-      return AppointmentModel.fromJson(res.data!);
+      final updated = AppointmentModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerAppointments([updated]);
+      return updated;
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }

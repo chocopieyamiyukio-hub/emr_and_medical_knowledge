@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: smart_clinic
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,6 +21,9 @@ services:
     container_name: smart_clinic_api
     env_file:
       - ./backend/.env
+    command: >
+      sh -c "alembic -c alembic/alembic.ini upgrade head &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
       - "8000:8000"
     volumes:
@@ -35,12 +38,16 @@ services:
     container_name: smart_clinic_worker
     env_file:
       - ./backend/.env
-    command: >
-      python -c "import time; from app.config.database import SessionLocal;
+    command: |
+      python -c "import logging, time; from sqlalchemy.exc import SQLAlchemyError;
+      from app.config.database import SessionLocal;
       from app.controllers.knowledge_controller import expire_overdue_articles;
       while True:
-          with SessionLocal() as db:
-              expire_overdue_articles(db)
+          try:
+              with SessionLocal() as db:
+                  expire_overdue_articles(db)
+          except SQLAlchemyError as exc:
+              logging.getLogger(__name__).warning('Worker cycle skipped: %s', exc)
           time.sleep(3600)"
     volumes:
       - ./backend:/app

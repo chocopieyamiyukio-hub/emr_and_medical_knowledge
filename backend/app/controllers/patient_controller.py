@@ -384,7 +384,11 @@ def update_patient(
         entity_id=patient.id,
         operation="UPSERT",
         version=patient.version,
-        payload_snapshot={"id": str(patient.id), **after},
+        payload_snapshot={
+            "id": str(patient.id),
+            "clinic_patient_no": patient.clinic_patient_no,
+            **after,
+        },
     )
     db.commit()
     db.refresh(patient)
@@ -421,6 +425,22 @@ def add_patient_allergy(
         entity_id=patient.id,
         before_after={"allergen": payload.allergen_name, "severity": payload.severity},
     )
+    record_sync_change(
+        db=db,
+        entity_type="PATIENT",
+        entity_id=patient.id,
+        operation="UPSERT",
+        version=patient.version,
+        payload_snapshot={
+            "id": str(patient.id),
+            "clinic_patient_no": patient.clinic_patient_no,
+            "full_name": patient.full_name,
+            "dob": patient.dob.isoformat(),
+            "gender": patient.gender,
+            "phone": patient.phone,
+            "version": patient.version,
+        },
+    )
     db.commit()
     db.refresh(patient)
     return _to_patient_detail(patient)
@@ -437,6 +457,7 @@ def soft_delete_patient(
     patient = db.get(Patient, patient_id)
     if patient is None or patient.is_deleted:
         raise AppError(status_code=404, code="PATIENT_NOT_FOUND", message="လူနာမတွေ့ရှိပါ။")
+    patient.user_id = None
     patient.is_deleted = True
     patient.deleted_at = datetime.now(UTC)
     patient.version += 1
@@ -536,6 +557,11 @@ def merge_patients(
     for contact in source.contacts:
         contact.patient_id = target.id
 
+    if source.user_id is not None:
+        if target.user_id is None:
+            target.user_id = source.user_id
+        source.user_id = None
+
     source.merged_into_patient_id = target.id
     source.is_deleted = True
     source.deleted_at = datetime.now(UTC)
@@ -561,6 +587,22 @@ def merge_patients(
         operation="DELETE",
         version=source.version,
         is_deleted=True,
+    )
+    record_sync_change(
+        db=db,
+        entity_type="PATIENT",
+        entity_id=target.id,
+        operation="UPSERT",
+        version=target.version,
+        payload_snapshot={
+            "id": str(target.id),
+            "clinic_patient_no": target.clinic_patient_no,
+            "full_name": target.full_name,
+            "dob": target.dob.isoformat(),
+            "gender": target.gender,
+            "phone": target.phone,
+            "version": target.version,
+        },
     )
     db.commit()
     db.refresh(target)
@@ -588,15 +630,17 @@ def link_patient_user(
         select(Patient).where(
             Patient.user_id == payload.user_id,
             Patient.id != patient_id,
-            Patient.is_deleted.is_(False),
         )
     )
     if existing_link is not None:
-        raise AppError(
-            status_code=409,
-            code="USER_ALREADY_LINKED",
-            message="ဤ Portal User သည် အခြားလူနာတစ်ဦးနှင့် ချိတ်ဆက်ပြီးသား ဖြစ်ပါသည်။",
-        )
+        if not existing_link.is_deleted:
+            raise AppError(
+                status_code=409,
+                code="USER_ALREADY_LINKED",
+                message="ဤ Portal User သည် အခြားလူနာတစ်ဦးနှင့် ချိတ်ဆက်ပြီးသား ဖြစ်ပါသည်။",
+            )
+        existing_link.user_id = None
+        db.flush()
 
     patient.user_id = payload.user_id
     patient.version += 1
@@ -607,6 +651,23 @@ def link_patient_user(
         entity_type="PATIENT",
         entity_id=patient.id,
         before_after={"linked_user_id": str(payload.user_id)},
+    )
+    record_sync_change(
+        db=db,
+        entity_type="PATIENT",
+        entity_id=patient.id,
+        operation="UPSERT",
+        version=patient.version,
+        payload_snapshot={
+            "id": str(patient.id),
+            "user_id": str(patient.user_id),
+            "clinic_patient_no": patient.clinic_patient_no,
+            "full_name": patient.full_name,
+            "dob": patient.dob.isoformat(),
+            "gender": patient.gender,
+            "phone": patient.phone,
+            "version": patient.version,
+        },
     )
     db.commit()
     db.refresh(patient)

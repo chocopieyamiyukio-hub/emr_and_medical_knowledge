@@ -78,6 +78,13 @@ class VitalSignModel extends Equatable {
         'measured_at': measuredAt.toUtc().toIso8601String(),
       };
 
+  /// Full serialization for local SQLite caching including server-derived BMI.
+  Map<String, dynamic> toCacheJson() => {
+        ...toJson(),
+        if (derivedBmi != null) 'derived_bmi': derivedBmi,
+        'is_bmi_derived': isBmiDerived,
+      };
+
   @override
   List<Object?> get props => [
         id,
@@ -171,6 +178,18 @@ class EncounterModel extends Equatable {
         'chief_complaint': chiefComplaint,
         'status': status,
         'version': version,
+      };
+
+  /// Full serialization for offline SQLite encounter cache.
+  Map<String, dynamic> toCacheJson() => {
+        ...toJson(),
+        'sync_status': syncStatus,
+        'vitals': vitals.map((v) => v.toCacheJson()).toList(),
+        'notes': notes,
+        'diagnoses': diagnoses,
+        'treatment_plans': treatmentPlans,
+        'amendments': amendments,
+        'patient_allergies': patientAllergies,
       };
 
   @override

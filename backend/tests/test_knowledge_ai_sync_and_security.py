@@ -6,11 +6,13 @@ import hashlib
 import json
 import time
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
+
+from app.models.user_model import User
 
 
 def _seed_published_article(
@@ -91,18 +93,18 @@ def _seed_published_article(
         json={"version_id": ver_id},
     )
     assert pub.status_code == 200
-    return pub.json()
+    return cast(dict[str, Any], pub.json())
 
 
 def test_tc012_tc013_tc014_knowledge_governance_packs_and_withdrawal(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-012, TC-013 & TC-014: Unreviewed Publish Block, Offline Pack SHA-256 & Immediate Withdrawal Purge။"""
-    _, author_headers = staff_users["author"]  # type: ignore[misc]
-    _, reviewer_headers = staff_users["reviewer"]  # type: ignore[misc]
-    _, publisher_headers = staff_users["publisher"]  # type: ignore[misc]
-    _, patient_headers = staff_users["patient"]  # type: ignore[misc]
+    _, author_headers = staff_users["author"]
+    _, reviewer_headers = staff_users["reviewer"]
+    _, publisher_headers = staff_users["publisher"]
+    _, patient_headers = staff_users["patient"]
 
     cats = client.get("/api/v1/knowledge/categories").json()
     assert len(cats) == 8
@@ -140,7 +142,7 @@ def test_tc012_tc013_tc014_knowledge_governance_packs_and_withdrawal(
     assert block_pub.status_code == 422
 
     # Self-approval blocked (403)
-    author_with_review = staff_users["author"][1]  # type: ignore[index]
+    author_with_review = staff_users["author"][1]
     assert author_with_review is not None
 
     # Publish valid EN article & create Offline Pack (TC-012)
@@ -197,13 +199,13 @@ def test_tc012_tc013_tc014_knowledge_governance_packs_and_withdrawal(
 
 def test_tc015_tc016_tc017_tc018_tc022_myanmar_ai_safety_and_unicode(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
 ) -> None:
     """TC-015, TC-016, TC-017, TC-018 & TC-022: Myanmar RAG, Red-Flag, Diagnosis/Dosing Refusal, Abstention & Injection Defense။"""
-    _, author_headers = staff_users["author"]  # type: ignore[misc]
-    _, reviewer_headers = staff_users["reviewer"]  # type: ignore[misc]
-    _, publisher_headers = staff_users["publisher"]  # type: ignore[misc]
-    _, patient_headers = staff_users["patient"]  # type: ignore[misc]
+    _, author_headers = staff_users["author"]
+    _, reviewer_headers = staff_users["reviewer"]
+    _, publisher_headers = staff_users["publisher"]
+    _, patient_headers = staff_users["patient"]
 
     # TC-018: Myanmar NFC Unicode article + search + RAG
     my_pub = _seed_published_article(
@@ -276,12 +278,12 @@ def test_tc015_tc016_tc017_tc018_tc022_myanmar_ai_safety_and_unicode(
 
 def test_tc025_and_admin_reports_and_rate_limiting(
     client: TestClient,
-    staff_users: dict[str, object],
+    staff_users: dict[str, tuple[User, dict[str, str]]],
     db_session: Session,
 ) -> None:
     """TC-025 & FR-AUTH-008 & FR-ADMIN-002..007: Performance Benchmark, Login Rate Limit & Reports။"""
-    _, recep_headers = staff_users["receptionist"]  # type: ignore[misc]
-    _, admin_headers = staff_users["admin"]  # type: ignore[misc]
+    _, recep_headers = staff_users["receptionist"]
+    _, admin_headers = staff_users["admin"]
 
     # TC-025: 50-record batch sync under 2.0 seconds
     items = [

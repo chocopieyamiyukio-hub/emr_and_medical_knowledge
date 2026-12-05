@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'constants/app_theme.dart';
 import 'logic/ai_assistant/ai_chat_bloc.dart';
+import 'logic/ai_assistant/ai_chat_event.dart';
 import 'logic/appointment/appointment_bloc.dart';
 import 'logic/auth/auth_bloc.dart';
 import 'logic/auth/auth_event.dart';
@@ -74,6 +77,11 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
   late final AiRepository _aiRepo;
   late final SyncRepository _syncRepo;
 
+  late final AuthBloc _authBloc;
+  late final SyncBloc _syncBloc;
+  late final AiChatBloc _aiChatBloc;
+  StreamSubscription<void>? _sessionExpiredSub;
+
   @override
   void initState() {
     super.initState();
@@ -126,6 +134,27 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
       secureStorage: _secureStorage,
       connectivity: _connectivity,
     );
+
+    _authBloc = AuthBloc(authRepository: _authRepo)..add(const AuthSessionChecked());
+    _syncBloc = SyncBloc(
+      syncRepository: _syncRepo,
+      knowledgeRepository: _knowledgeRepo,
+      connectivityService: _connectivity,
+    )..add(const SyncInitialized());
+    _aiChatBloc = AiChatBloc(aiRepository: _aiRepo);
+
+    _sessionExpiredSub = _dioClient.onSessionExpired.listen((_) {
+      _authBloc.add(const AuthSessionExpired());
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionExpiredSub?.cancel();
+    _authBloc.close();
+    _syncBloc.close();
+    _aiChatBloc.close();
+    super.dispose();
   }
 
   void _toggleLanguage() {
@@ -148,47 +177,51 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(
-            create: (_) => AuthBloc(authRepository: _authRepo)..add(const AuthSessionChecked()),
-          ),
+          BlocProvider.value(value: _authBloc),
           BlocProvider(create: (_) => PatientBloc(patientRepository: _patientRepo)),
           BlocProvider(create: (_) => AppointmentBloc(appointmentRepository: _apptRepo)),
           BlocProvider(create: (_) => EncounterBloc(emrRepository: _emrRepo)),
           BlocProvider(create: (_) => PrescriptionCubit(pharmacyRepository: _pharmacyRepo)),
           BlocProvider(create: (_) => InventoryCubit(pharmacyRepository: _pharmacyRepo)),
           BlocProvider(create: (_) => KnowledgeBloc(knowledgeRepository: _knowledgeRepo)),
-          BlocProvider(create: (_) => AiChatBloc(aiRepository: _aiRepo)),
-          BlocProvider(
-            create: (_) => SyncBloc(
-              syncRepository: _syncRepo,
-              knowledgeRepository: _knowledgeRepo,
-              connectivityService: _connectivity,
-            )..add(const SyncInitialized()),
-          ),
+          BlocProvider.value(value: _aiChatBloc),
+          BlocProvider.value(value: _syncBloc),
         ],
-        child: MaterialApp(
-          title: 'Smart Clinic EMR & Knowledge Hub',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.clinicalTheme,
-          home: BlocBuilder<AuthBloc, AuthState>(
-            builder: (context, state) {
-              if (state is AuthInitial || state is AuthLoading) {
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                );
-              }
-              if (state is AuthAuthenticated) {
-                return RoleDashboardScreen(
-                  user: state.user,
+        child: BlocListener<AuthBloc, AuthState>(
+          listener: (context, state) {
+            if (state is AuthAuthenticated) {
+              _syncBloc.add(const SyncOutboxRefreshed());
+              _syncBloc.add(const SyncCycleTriggered());
+            } else if (state is AuthUnauthenticated) {
+              _syncBloc.add(const SyncOutboxRefreshed());
+              _aiChatBloc.add(const AiConversationCleared());
+            }
+          },
+          child: MaterialApp(
+            title: 'Smart Clinic EMR & Knowledge Hub',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.clinicalTheme,
+            home: BlocBuilder<AuthBloc, AuthState>(
+              builder: (context, state) {
+                if (state is AuthInitial || state is AuthLoading) {
+                  return const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (state is AuthAuthenticated) {
+                  return RoleDashboardScreen(
+                    key: ValueKey(state.user.id),
+                    user: state.user,
+                    lang: _lang,
+                    onToggleLanguage: _toggleLanguage,
+                  );
+                }
+                return LoginScreen(
                   lang: _lang,
                   onToggleLanguage: _toggleLanguage,
                 );
-              }
-              return LoginScreen(
-                lang: _lang,
-                onToggleLanguage: _toggleLanguage,
-              );
-            },
+              },
+            ),
           ),
         ),
       ),

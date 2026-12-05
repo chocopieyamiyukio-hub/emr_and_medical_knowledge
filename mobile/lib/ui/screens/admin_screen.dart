@@ -701,12 +701,31 @@ class _AdminScreenState extends State<AdminScreen> {
                         subtitle: Text('DOB: ${d['dob']} · ${d['reason']}'),
                         trailing: FilledButton(
                           onPressed: () async {
-                            await context.read<PatientRepository>().mergePatients(
-                                  sourcePatientId: d['duplicate_patient_id'] as String,
-                                  targetPatientId: d['primary_patient_id'] as String,
-                                  reason: 'Admin verified manual merge',
+                            final patRepo = context.read<PatientRepository>();
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await patRepo.mergePatients(
+                                sourcePatientId: d['duplicate_patient_id'] as String,
+                                targetPatientId: d['primary_patient_id'] as String,
+                                reason: 'Admin verified manual merge',
+                              );
+                              await _loadAdminData();
+                              if (mounted) {
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(_t('လူနာမှတ်တမ်း ပေါင်းစည်းပြီးပါပြီ။', 'Patients merged successfully.')),
+                                  ),
                                 );
-                            await _loadAdminData();
+                              }
+                            } on ApiException catch (e) {
+                              if (mounted) {
+                                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                              }
+                            } catch (e) {
+                              if (mounted) {
+                                messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+                              }
+                            }
                           },
                           child: Text(_t('ပေါင်းစည်းမည်', 'Merge')),
                         ),
