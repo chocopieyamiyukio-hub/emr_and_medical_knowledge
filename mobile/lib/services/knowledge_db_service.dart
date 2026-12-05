@@ -8,15 +8,14 @@ import '../models/knowledge_model.dart';
 
 /// Public Educational Knowledge Cache (`smart_clinic_knowledge.db` via SQLite + FTS5) (Section 6.1, FR-KH-022..029)။
 class KnowledgeDbService {
-  KnowledgeDbService({
-    DatabaseFactory? testDatabaseFactory,
-    this._customDbPath,
-  })  : _testFactory = testDatabaseFactory;
+  KnowledgeDbService({DatabaseFactory? testDatabaseFactory, this._customDbPath})
+    : _testFactory = testDatabaseFactory;
 
   final DatabaseFactory? _testFactory;
   final String? _customDbPath;
 
-  static const int offlineStorageCapBytes = 150 * 1024 * 1024; // 150 MB (FR-KH-027)
+  static const int offlineStorageCapBytes =
+      150 * 1024 * 1024; // 150 MB (FR-KH-027)
   Database? _db;
   bool _fts5Available = true;
 
@@ -26,8 +25,10 @@ class KnowledgeDbService {
       _db = await _testFactory.openDatabase(
         _customDbPath ?? ':memory:',
         options: OpenDatabaseOptions(
-          version: 1,
+          version: 2,
           onCreate: (db, _) => _createTables(db),
+          onUpgrade: (db, _, _) => _ensureFtsTable(db),
+          onOpen: _ensureFtsTable,
         ),
       );
       return _db!;
@@ -36,8 +37,10 @@ class KnowledgeDbService {
     final path = _customDbPath ?? p.join(dbDir, 'smart_clinic_knowledge.db');
     _db = await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, _) => _createTables(db),
+      onUpgrade: (db, _, _) => _ensureFtsTable(db),
+      onOpen: _ensureFtsTable,
     );
     return _db!;
   }
@@ -117,6 +120,10 @@ class KnowledgeDbService {
       )
     ''');
 
+    await _ensureFtsTable(db);
+  }
+
+  Future<void> _ensureFtsTable(Database db) async {
     try {
       await db.execute('''
         CREATE VIRTUAL TABLE IF NOT EXISTS local_knowledge_fts USING fts5(
@@ -150,18 +157,14 @@ class KnowledgeDbService {
 
     await db.transaction((txn) async {
       if (pack != null) {
-        await txn.insert(
-          'local_knowledge_packs',
-          {
-            'pack_id': pack.id,
-            'name': pack.name,
-            'language_code': pack.languageCode,
-            'content_hash': pack.contentHash,
-            'size_bytes': pack.sizeBytes,
-            'downloaded_at': DateTime.now().toUtc().toIso8601String(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('local_knowledge_packs', {
+          'pack_id': pack.id,
+          'name': pack.name,
+          'language_code': pack.languageCode,
+          'content_hash': pack.contentHash,
+          'size_bytes': pack.sizeBytes,
+          'downloaded_at': DateTime.now().toUtc().toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
 
       for (final art in articles) {
@@ -175,43 +178,37 @@ class KnowledgeDbService {
           art.source.toJson(),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
-        await txn.insert(
-          'local_knowledge_articles',
-          {
-            'article_id': art.articleId,
-            'slug': art.slug,
-            'category_id': art.category.id,
-            'source_id': art.source.id,
-            'tags_json': jsonEncode(art.tags),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-        await txn.insert(
-          'local_knowledge_versions',
-          {
-            'version_id': art.versionId,
-            'article_id': art.articleId,
-            'language_code': art.languageCode,
-            'version_number': art.versionNumber,
-            'title': art.title,
-            'summary': art.summary,
-            'body_json': jsonEncode(art.bodyJson),
-            'content_hash': art.contentHash,
-            'published_at': art.publishedAt?.toIso8601String(),
-            'last_reviewed_at': art.lastReviewedAt?.toIso8601String(),
-            'educational_disclaimer': art.educationalDisclaimer,
-            'is_withdrawn': art.isWithdrawn ? 1 : 0,
-            'cached_at': DateTime.now().toUtc().toIso8601String(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('local_knowledge_articles', {
+          'article_id': art.articleId,
+          'slug': art.slug,
+          'category_id': art.category.id,
+          'source_id': art.source.id,
+          'tags_json': jsonEncode(art.tags),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('local_knowledge_versions', {
+          'version_id': art.versionId,
+          'article_id': art.articleId,
+          'language_code': art.languageCode,
+          'version_number': art.versionNumber,
+          'title': art.title,
+          'summary': art.summary,
+          'body_json': jsonEncode(art.bodyJson),
+          'content_hash': art.contentHash,
+          'published_at': art.publishedAt?.toIso8601String(),
+          'last_reviewed_at': art.lastReviewedAt?.toIso8601String(),
+          'educational_disclaimer': art.educationalDisclaimer,
+          'is_withdrawn': art.isWithdrawn ? 1 : 0,
+          'cached_at': DateTime.now().toUtc().toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
         if (_fts5Available) {
           await txn.delete(
             'local_knowledge_fts',
             where: 'version_id = ?',
             whereArgs: [art.versionId],
           );
-          final bodyText = art.bodyJson.values.map((v) => v.toString()).join(' ');
+          final bodyText = art.bodyJson.values
+              .map((v) => v.toString())
+              .join(' ');
           await txn.insert('local_knowledge_fts', {
             'version_id': art.versionId,
             'article_id': art.articleId,
@@ -233,9 +230,7 @@ class KnowledgeDbService {
   static Object? _canonicalize(Object? value) {
     if (value is Map) {
       final sortedKeys = value.keys.map((k) => k.toString()).toList()..sort();
-      return {
-        for (final k in sortedKeys) k: _canonicalize(value[k]),
-      };
+      return {for (final k in sortedKeys) k: _canonicalize(value[k])};
     }
     if (value is List) {
       return value.map(_canonicalize).toList();
@@ -273,25 +268,29 @@ class KnowledgeDbService {
   }
 
   Future<({Set<String> cachedVersionIds, Set<String> bookmarkedArticleIds})>
-      getCachedAndBookmarkedIds() async {
+  getCachedAndBookmarkedIds() async {
     final db = await database;
     final cachedRows = await db.query(
       'local_knowledge_versions',
       columns: ['version_id'],
       where: 'is_withdrawn = 0',
     );
-    final bmRows = await db.query(
-      'local_bookmarks',
-      columns: ['article_id'],
-    );
+    final bmRows = await db.query('local_bookmarks', columns: ['article_id']);
     return (
-      cachedVersionIds: cachedRows.map((r) => r['version_id'] as String).toSet(),
-      bookmarkedArticleIds: bmRows.map((r) => r['article_id'] as String).toSet(),
+      cachedVersionIds: cachedRows
+          .map((r) => r['version_id'] as String)
+          .toSet(),
+      bookmarkedArticleIds: bmRows
+          .map((r) => r['article_id'] as String)
+          .toSet(),
     );
   }
 
   /// Withdrawn ဆောင်းပါးကို Offline Cache နှင့် FTS5 Index မှ ချက်ချင်း ဖယ်ရှားခြင်း (FR-KH-029, TC-013)
-  Future<void> markArticleWithdrawn(String articleId, {String? versionId}) async {
+  Future<void> markArticleWithdrawn(
+    String articleId, {
+    String? versionId,
+  }) async {
     final db = await database;
     await db.transaction((txn) async {
       if (versionId != null) {
@@ -331,7 +330,9 @@ class KnowledgeDbService {
       orderBy: 'display_order ASC',
     );
     return rows
-        .map((r) => KnowledgeCategoryModel.fromJson(Map<String, dynamic>.from(r)))
+        .map(
+          (r) => KnowledgeCategoryModel.fromJson(Map<String, dynamic>.from(r)),
+        )
         .toList();
   }
 
@@ -365,10 +366,7 @@ class KnowledgeDbService {
             ${languageCode != null ? 'AND v.language_code = ?' : ''}
             AND local_knowledge_fts MATCH ?
           ''',
-          [
-            ?languageCode,
-            '"${cleanQ.replaceAll('"', '')}"*',
-          ],
+          [?languageCode, '"${cleanQ.replaceAll('"', '')}"*'],
         );
         versionRows = ftsRows;
       } catch (_) {
@@ -431,7 +429,9 @@ class KnowledgeDbService {
           source: KnowledgeSourceModel.fromJson(
             Map<String, dynamic>.from(srcRows.first),
           ),
-          tags: List<String>.from(jsonDecode(art['tags_json'] as String) as List),
+          tags: List<String>.from(
+            jsonDecode(art['tags_json'] as String) as List,
+          ),
           publishedAt: v['published_at'] != null
               ? DateTime.tryParse(v['published_at'] as String)
               : null,
@@ -468,23 +468,25 @@ class KnowledgeDbService {
   Future<void> toggleBookmark(String articleId, bool bookmarked) async {
     final db = await database;
     if (bookmarked) {
-      await db.insert(
-        'local_bookmarks',
-        {'article_id': articleId, 'created_at': DateTime.now().toUtc().toIso8601String()},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await db.insert('local_bookmarks', {
+        'article_id': articleId,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     } else {
-      await db.delete('local_bookmarks', where: 'article_id = ?', whereArgs: [articleId]);
+      await db.delete(
+        'local_bookmarks',
+        where: 'article_id = ?',
+        whereArgs: [articleId],
+      );
     }
   }
 
   Future<void> recordReadingHistory(String articleId) async {
     final db = await database;
-    await db.insert(
-      'local_reading_history',
-      {'article_id': articleId, 'last_read_at': DateTime.now().toUtc().toIso8601String()},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('local_reading_history', {
+      'article_id': articleId,
+      'last_read_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<int> getKnowledgeSyncCursor() async {
@@ -500,16 +502,18 @@ class KnowledgeDbService {
 
   Future<void> setKnowledgeSyncCursor(int seq) async {
     final db = await database;
-    await db.insert(
-      'local_knowledge_meta',
-      {'meta_key': 'knowledge_change_seq', 'meta_value': seq.toString()},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('local_knowledge_meta', {
+      'meta_key': 'knowledge_change_seq',
+      'meta_value': seq.toString(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<int> getEstimatedCacheSizeBytes() async {
     final db = await database;
-    final rows = await db.query('local_knowledge_versions', columns: ['body_json']);
+    final rows = await db.query(
+      'local_knowledge_versions',
+      columns: ['body_json'],
+    );
     return rows.fold<int>(
       0,
       (sum, r) => sum + utf8.encode((r['body_json'] as String?) ?? '').length,
