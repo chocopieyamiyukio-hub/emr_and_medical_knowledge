@@ -126,6 +126,53 @@ class LLMProvider(ABC):
         """ရှာတွေ့သော Chunks များအပေါ်၌သာ အခြေခံ၍ အဖြေနှင့် ကိုးကား Chunk IDs များ ပြန်ပေးခြင်း။"""
 
 
+_MY_DIGITS = str.maketrans("0123456789", "၀၁၂၃၄၅၆၇၈၉")
+_CHUNK_TAG_RE = re.compile(r"\s*\[chunk:[0-9a-fA-F-]+\]")
+
+
+def _to_myanmar_numeral(num: int) -> str:
+    return str(num).translate(_MY_DIGITS)
+
+
+def _clean_chunk_body(chunk_text: str, title: str, language_code: str) -> str:
+    """Chunk စာသားအတွင်းမှ ထပ်နေသော Title နှင့် Raw JSON key များကို ဖယ်ရှားပေးခြင်း။"""
+    cleaned = " ".join(chunk_text.strip().split())
+    if not cleaned:
+        return ""
+
+    # Strip leading "Title (key): " or "Title. " injected by _build_chunks_from_body
+    section_match = re.match(
+        rf"^{re.escape(title)}\s*\(([^)]+)\)\s*:\s*(.*)$",
+        cleaned,
+    )
+    if section_match:
+        key = section_match.group(1).strip().lower()
+        body = section_match.group(2).strip()
+        if key in ("overview", "summary"):
+            cleaned = body
+        elif key == "when_to_seek_help":
+            prefix = "သတိပြုရန် - " if language_code == "my" else "When to seek help: "
+            cleaned = f"{prefix}{body}"
+        elif key == "references":
+            prefix = "ကိုးကား - " if language_code == "my" else "Reference: "
+            cleaned = f"{prefix}{body}"
+        else:
+            cleaned = body
+    elif cleaned.startswith(f"{title}."):
+        cleaned = cleaned[len(title) + 1 :].strip()
+
+    if len(cleaned) <= 480:
+        return cleaned
+
+    # Cut cleanly at the last sentence boundary before 480 chars when long
+    window = cleaned[:480]
+    for sep in ("။", ". "):
+        idx = window.rfind(sep)
+        if idx >= 120:
+            return window[: idx + 1].strip()
+    return window.rsplit(" ", 1)[0].strip() + "..."
+
+
 class GroundedExtractiveLLMProvider(LLMProvider):
     """External LLM မလိုဘဲ Verified Chunks များမှသာ တိုက်ရိုက် Grounded Summary ထုတ်ပေးသည့် Adapter။"""
 
@@ -141,32 +188,34 @@ class GroundedExtractiveLLMProvider(LLMProvider):
         top_chunks = chunks[:3]
         cited_ids = [c.chunk_id for c in top_chunks]
 
+        # Group snippets by article so identical titles are not repeated
+        grouped_titles: list[str] = []
+        grouped_bodies: dict[str, list[str]] = {}
+        for chunk in top_chunks:
+            body = _clean_chunk_body(chunk.chunk_text, chunk.title, language_code)
+            if not body:
+                continue
+            if chunk.title not in grouped_bodies:
+                grouped_titles.append(chunk.title)
+                grouped_bodies[chunk.title] = []
+            if body not in grouped_bodies[chunk.title]:
+                grouped_bodies[chunk.title].append(body)
+
         if language_code == "my":
             lines = [
-                "စိစစ်အတည်ပြုထားသော ကျန်းမာရေးပညာပေးဆောင်းပါးများအရ အောက်ပါအချက်အလက်များကို ဖော်ပြအပ်ပါသည်-"
+                "စိစစ်အတည်ပြုထားသော ကျန်းမာရေးပညာပေးဆောင်းပါးများအရ အောက်ပါအတိုင်း ဖော်ပြအပ်ပါသည်-"
             ]
-            for idx, chunk in enumerate(top_chunks, start=1):
-                snippet = chunk.chunk_text.strip().replace("\n", " ")[:280]
-                lines.append(
-                    f"{idx}. [{chunk.title} - v{chunk.version_number}] {snippet} [chunk:{chunk.chunk_id}]"
-                )
-            lines.append(
-                "မှတ်ချက် - ဤအချက်အလက်သည် အထွေထွေကျန်းမာရေးဗဟုသုတအတွက်သာ ဖြစ်ပါသည်။ "
-                "ကိုယ်ပိုင်ကျန်းမာရေးအခြေအနေအတွက် ဆရာဝန်နှင့် တိုင်ပင်ဆွေးနွေးပါ။"
-            )
+            for idx, title in enumerate(grouped_titles, start=1):
+                joined_body = " ".join(grouped_bodies[title])
+                lines.append(f"{_to_myanmar_numeral(idx)}။ {title}\n{joined_body}")
             return "\n\n".join(lines), cited_ids
 
         lines = [
             "Based on approved educational health articles, here is verified information:"
         ]
-        for idx, chunk in enumerate(top_chunks, start=1):
-            snippet = chunk.chunk_text.strip().replace("\n", " ")[:280]
-            lines.append(
-                f"{idx}. [{chunk.title} - v{chunk.version_number}] {snippet} [chunk:{chunk.chunk_id}]"
-            )
-        lines.append(
-            "Note: This response is for general health education only and does not replace professional medical advice."
-        )
+        for idx, title in enumerate(grouped_titles, start=1):
+            joined_body = " ".join(grouped_bodies[title])
+            lines.append(f"{idx}. {title}\n{joined_body}")
         return "\n\n".join(lines), cited_ids
 
 
@@ -223,7 +272,8 @@ class OpenAICompatibleLLMProvider(LLMProvider):
                 for c in chunks
                 if str(c.chunk_id) in text_out
             ]
-            return text_out, cited
+            clean_text = _CHUNK_TAG_RE.sub("", text_out).strip()
+            return clean_text, cited
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             # External LLM outage ဖြစ်ပါက Service Unavailable / Fallback signal ပေးနိုင်ရန် error တင်သည်
             raise RuntimeError("External LLM service unavailable") from exc

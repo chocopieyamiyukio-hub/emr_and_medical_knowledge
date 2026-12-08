@@ -153,7 +153,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                                       ],
                                     ),
                                   ),
-                                ...m.citations.map((c) => CitationCard(citation: c)),
+                                ...m.citations.map((c) => CitationCard(citation: c, lang: widget.lang)),
                                 if (!isUser && m.disclaimer != null)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 8),

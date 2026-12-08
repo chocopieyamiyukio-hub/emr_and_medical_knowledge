@@ -50,80 +50,165 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Medicine to Catalog (Admin)'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Brand / Display Name *'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+      builder: (ctx) {
+        final screen = MediaQuery.sizeOf(ctx);
+        final dialogWidth = screen.width < 640 ? screen.width - 32 : 560.0;
+        final dialogHeight = (screen.height * 0.78).clamp(420.0, 720.0);
+
+        return AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+          contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+          actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+          title: Row(
+            children: [
+              Icon(
+                Icons.medication_outlined,
+                color: AppColors.knowledgePrimary,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Add Medicine to Catalog',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-                TextFormField(
-                  controller: genericCtrl,
-                  decoration: const InputDecoration(labelText: 'Generic Name *'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: dialogWidth,
+            height: dialogHeight,
+            child: Scrollbar(
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(right: 12, bottom: 12),
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Enter the medicine details used by your clinic.',
+                        style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Brand / Display Name *',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: genericCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Generic Name *',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: strengthCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Strength * (e.g. 500mg)',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: formCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Formulation * (e.g. Tablet)',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: unitCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Dispense Unit *',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: priceCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Unit Price (NUMERIC 12,2)',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: reorderCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Reorder Level',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: initQtyCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Initial Stock Qty',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: batchCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Initial Batch Number (Optional)',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: expCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Expiry YYYY-MM-DD (Optional)',
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          return AppStrings.isValidIsoDate(v)
+                              ? null
+                              : 'YYYY-MM-DD ပုံစံထည့်ပါ';
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-                TextFormField(
-                  controller: strengthCtrl,
-                  decoration: const InputDecoration(labelText: 'Strength * (e.g. 500mg)'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                TextFormField(
-                  controller: formCtrl,
-                  decoration: const InputDecoration(labelText: 'Formulation * (e.g. Tablet)'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                TextFormField(
-                  controller: unitCtrl,
-                  decoration: const InputDecoration(labelText: 'Dispense Unit *'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                TextFormField(
-                  controller: priceCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Unit Price (NUMERIC 12,2)'),
-                ),
-                TextFormField(
-                  controller: reorderCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Reorder Level'),
-                ),
-                TextFormField(
-                  controller: initQtyCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Initial Stock Qty'),
-                ),
-                TextFormField(
-                  controller: batchCtrl,
-                  decoration: const InputDecoration(labelText: 'Initial Batch Number (Optional)'),
-                ),
-                TextFormField(
-                  controller: expCtrl,
-                  decoration: const InputDecoration(labelText: 'Expiry YYYY-MM-DD (Optional)'),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    return AppStrings.isValidIsoDate(v) ? null : 'YYYY-MM-DD ပုံစံထည့်ပါ';
-                  },
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Create Medicine'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.pop(ctx, false),
+              icon: const Icon(Icons.close),
+              label: const Text('Cancel'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              icon: const Icon(Icons.check),
+              label: const Text('Create Medicine'),
+            ),
+          ],
+        );
+      },
     );
 
     if (ok != true || !mounted) return;
@@ -141,8 +226,12 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
           'generic_name': genericCtrl.text.trim(),
           'strength': strengthCtrl.text.trim(),
           'formulation': formCtrl.text.trim(),
-          'unit': unitCtrl.text.trim().isEmpty ? 'tablet' : unitCtrl.text.trim(),
-          'unit_price': priceCtrl.text.trim().isEmpty ? '0.00' : priceCtrl.text.trim(),
+          'unit': unitCtrl.text.trim().isEmpty
+              ? 'tablet'
+              : unitCtrl.text.trim(),
+          'unit_price': priceCtrl.text.trim().isEmpty
+              ? '0.00'
+              : priceCtrl.text.trim(),
           'reorder_level': int.tryParse(reorderCtrl.text.trim()) ?? 10,
           'initial_stock_qty': int.tryParse(initQtyCtrl.text.trim()) ?? 0,
           if (batchNum.isNotEmpty) 'batch_number': batchNum,
@@ -150,11 +239,15 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
         },
       );
       if (!mounted) return;
-      messenger.showSnackBar(const SnackBar(content: Text('ဆေးဝါး Catalog အသစ်ထည့်သွင်းပြီးပါပြီ။')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('ဆေးဝါး Catalog အသစ်ထည့်သွင်းပြီးပါပြီ။')),
+      );
       await invCubit.loadMedicines(lowStockOnly: _lowStockOnly);
     } on DioException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(dioClient.parseError(e).message)),
+      );
     }
   }
 
@@ -176,7 +269,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                   DropdownButtonFormField<String?>(
                     initialValue: selectedBatchId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Batch (Optional)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Batch (Optional)',
+                    ),
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
@@ -185,7 +280,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                       ...med.batches.map(
                         (b) => DropdownMenuItem<String?>(
                           value: b.id,
-                          child: Text('${b.batchNumber} (${b.batchQty}, Exp ${b.expiryDate})'),
+                          child: Text(
+                            '${b.batchNumber} (${b.batchQty}, Exp ${b.expiryDate})',
+                          ),
                         ),
                       ),
                     ],
@@ -193,7 +290,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                   ),
                 TextField(
                   controller: deltaCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(signed: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    signed: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Quantity Delta (e.g. -5 or 10, != 0)',
                   ),
@@ -208,8 +307,14 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Apply Adjust')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Apply Adjust'),
+            ),
           ],
         ),
       ),
@@ -220,7 +325,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
     final reason = reasonCtrl.text.trim();
     if (delta == 0 || reason.length < 3) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Quantity Delta (သုညမဟုတ်) နှင့် Audit Reason ထည့်ပါ။')),
+        const SnackBar(
+          content: Text('Quantity Delta (သုညမဟုတ်) နှင့် Audit Reason ထည့်ပါ။'),
+        ),
       );
       return;
     }
@@ -239,11 +346,15 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
         },
       );
       if (!mounted) return;
-      messenger.showSnackBar(const SnackBar(content: Text('Audited Stock Adjustment ပြီးစီးပါပြီ။')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Audited Stock Adjustment ပြီးစီးပါပြီ။')),
+      );
       await invCubit.loadMedicines(lowStockOnly: _lowStockOnly);
     } on DioException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(dioClient.parseError(e).message)),
+      );
     }
   }
 
@@ -264,13 +375,18 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
               TextFormField(
                 controller: batchCtrl,
                 decoration: const InputDecoration(labelText: 'Batch Number'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Batch Number ထည့်ပါ' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Batch Number ထည့်ပါ'
+                    : null,
               ),
               TextFormField(
                 controller: expCtrl,
-                decoration: const InputDecoration(labelText: 'Expiry (YYYY-MM-DD)'),
-                validator: (v) =>
-                    !AppStrings.isValidIsoDate(v) ? 'YYYY-MM-DD ပုံစံမှန်ကန်စွာ ထည့်ပါ' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Expiry (YYYY-MM-DD)',
+                ),
+                validator: (v) => !AppStrings.isValidIsoDate(v)
+                    ? 'YYYY-MM-DD ပုံစံမှန်ကန်စွာ ထည့်ပါ'
+                    : null,
               ),
               TextFormField(
                 controller: qtyCtrl,
@@ -278,14 +394,19 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                 decoration: const InputDecoration(labelText: 'Quantity (>0)'),
                 validator: (v) {
                   final q = int.tryParse(v?.trim() ?? '');
-                  return (q == null || q <= 0) ? '0 ထက်ကြီးသော အရေအတွက်ထည့်ပါ' : null;
+                  return (q == null || q <= 0)
+                      ? '0 ထက်ကြီးသော အရေအတွက်ထည့်ပါ'
+                      : null;
                 },
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
@@ -297,12 +418,12 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
     );
     if (ok == true && mounted) {
       context.read<InventoryCubit>().restock(
-            medicineId: medicineId,
-            batchNumber: batchCtrl.text.trim(),
-            expiryDate: expCtrl.text.trim(),
-            quantity: int.parse(qtyCtrl.text.trim()),
-            lowStockOnly: _lowStockOnly,
-          );
+        medicineId: medicineId,
+        batchNumber: batchCtrl.text.trim(),
+        expiryDate: expCtrl.text.trim(),
+        quantity: int.parse(qtyCtrl.text.trim()),
+        lowStockOnly: _lowStockOnly,
+      );
     }
   }
 
@@ -332,9 +453,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                 ),
               IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: () => context
-                    .read<InventoryCubit>()
-                    .loadMedicines(lowStockOnly: _lowStockOnly),
+                onPressed: () => context.read<InventoryCubit>().loadMedicines(
+                  lowStockOnly: _lowStockOnly,
+                ),
               ),
             ],
           ),
@@ -347,7 +468,10 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
               }
               if (state is InventoryError) {
                 return Center(
-                  child: Text(state.message, style: const TextStyle(color: AppColors.dangerRed)),
+                  child: Text(
+                    state.message,
+                    style: const TextStyle(color: AppColors.dangerRed),
+                  ),
                 );
               }
               if (state is InventoryLoaded) {
@@ -363,18 +487,30 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
                                         '${m.name} (${m.genericName}) ${m.strength}',
-                                        style: Theme.of(context).textTheme.titleMedium,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
                                       ),
                                     ),
                                     if (m.lowStockAlert)
                                       const Chip(
-                                        avatar: Icon(Icons.warning_amber, size: 16, color: AppColors.dangerRed),
-                                        label: Text('LOW STOCK', style: TextStyle(color: AppColors.dangerRed)),
+                                        avatar: Icon(
+                                          Icons.warning_amber,
+                                          size: 16,
+                                          color: AppColors.dangerRed,
+                                        ),
+                                        label: Text(
+                                          'LOW STOCK',
+                                          style: TextStyle(
+                                            color: AppColors.dangerRed,
+                                          ),
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -385,16 +521,22 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                                   (b) => Row(
                                     children: [
                                       Icon(
-                                        b.isExpired ? Icons.dangerous : Icons.inventory_2_outlined,
+                                        b.isExpired
+                                            ? Icons.dangerous
+                                            : Icons.inventory_2_outlined,
                                         size: 16,
-                                        color: b.isExpired ? AppColors.dangerRed : AppColors.clinicalPrimary,
+                                        color: b.isExpired
+                                            ? AppColors.dangerRed
+                                            : AppColors.clinicalPrimary,
                                       ),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Batch ${b.batchNumber}: ${b.batchQty} (Exp: ${b.expiryDate})'
                                         '${b.isExpired ? " [EXPIRED]" : ""}',
                                         style: TextStyle(
-                                          color: b.isExpired ? AppColors.dangerRed : null,
+                                          color: b.isExpired
+                                              ? AppColors.dangerRed
+                                              : null,
                                           fontSize: 12,
                                         ),
                                       ),
@@ -408,13 +550,17 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                                       spacing: 8,
                                       children: [
                                         TextButton.icon(
-                                          onPressed: () => _adjustStockDialog(m),
+                                          onPressed: () =>
+                                              _adjustStockDialog(m),
                                           icon: const Icon(Icons.tune),
                                           label: const Text('Adjust Stock'),
                                         ),
                                         TextButton.icon(
-                                          onPressed: () => _restockDialog(m.id, m.name),
-                                          icon: const Icon(Icons.add_shopping_cart),
+                                          onPressed: () =>
+                                              _restockDialog(m.id, m.name),
+                                          icon: const Icon(
+                                            Icons.add_shopping_cart,
+                                          ),
                                           label: const Text('Restock Batch'),
                                         ),
                                       ],

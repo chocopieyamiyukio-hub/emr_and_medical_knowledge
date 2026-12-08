@@ -72,6 +72,14 @@ _MED_CHANGE_PATTERNS = [
     re.compile(r"ဆေးဖြတ်|ဆေးပြောင်း|ဆေးတိုးသောက်"),
 ]
 
+_GENERIC_TERM_EXPLANATION_PATTERNS = [
+    re.compile(
+        r"^\s*(?:please\s+)?(?:explain(?:ing)?|define)\s+medical\s+terms?\s+"
+        r"in\s+(?:simple|plain)\s+language[.!?]*\s*$",
+        re.IGNORECASE,
+    ),
+]
+
 _DISCLAIMER_EN = (
     "Educational Disclaimer: This AI response is for general health education only, grounded in approved clinic library articles. "
     "It is NOT a medical diagnosis, prescription, or substitute for qualified clinician care."
@@ -129,6 +137,7 @@ def _tokenize_bilingual(text_in: str) -> set[str]:
 def _hybrid_retrieve_chunks(
     db: Session,
     question: str,
+    language_code: str,
     top_k: int = 5,
 ) -> list[RetrievedChunkContext]:
     """
@@ -148,6 +157,7 @@ def _hybrid_retrieve_chunks(
             KnowledgeChunk.is_active.is_(True),
             KnowledgeVersion.is_current_published.is_(True),
             KnowledgeVersion.status == "PUBLISHED",
+            KnowledgeVersion.language_code == language_code,
             KnowledgeVersion.withdrawn_at.is_(None),
         )
     ).all()
@@ -178,10 +188,11 @@ def _hybrid_retrieve_chunks(
                 WHERE kc.is_active = true
                   AND kv.is_current_published = true
                   AND kv.status = 'PUBLISHED'
+                  AND kv.language_code = :lang
                   AND kv.withdrawn_at IS NULL
                 """
             ),
-            {"q": question, "qvec": str(q_vec), "has_qvec": has_qvec},
+            {"q": question, "qvec": str(q_vec), "has_qvec": has_qvec, "lang": language_code},
         ).all()
         for r in pg_rows:
             kw_val = float(r[1] or 0.0)
@@ -191,19 +202,22 @@ def _hybrid_retrieve_chunks(
 
     scored_candidates: list[tuple[KnowledgeChunk, KnowledgeVersion, KnowledgeSource, float, float]] = []
     for chunk, version, _article, source in rows:
-        if is_pg and chunk.id in pg_kw_scores:
-            kw_score = pg_kw_scores[chunk.id]
+        # Always score lexical overlap with stopword-stripped bilingual tokens/4-grams so
+        # Myanmar (unsegmented) and English queries behave consistently on both PostgreSQL and SQLite.
+        c_tokens = _tokenize_bilingual(chunk.chunk_text)
+        overlap = len(q_tokens & c_tokens)
+        tok_kw = overlap / max(len(q_tokens), 1)
+        if is_pg and chunk.id in pg_vec_scores:
             vec_score = pg_vec_scores[chunk.id]
         else:
-            c_tokens = _tokenize_bilingual(chunk.chunk_text)
-            overlap = len(q_tokens & c_tokens)
-            kw_score = overlap / max(len(q_tokens), 1)
             c_vec = list(chunk.embedding or [])
             vec_score = _cosine_similarity(q_vec, c_vec)
 
         # Unrelated topic abstention guard (TC-017 & Section 9.2): require meaningful lexical OR strong semantic match
-        if kw_score < 0.08 and vec_score < 0.48:
+        lexical_threshold = 0.25 if language_code == "my" else 0.08
+        if tok_kw < lexical_threshold and vec_score < 0.65:
             continue
+        kw_score = max(tok_kw, pg_kw_scores.get(chunk.id, 0.0)) if is_pg else tok_kw
         scored_candidates.append((chunk, version, source, kw_score, vec_score))
 
     if not scored_candidates:
@@ -425,8 +439,35 @@ def ask_ai_assistant(
             disclaimer=disclaimer,
         )
 
+    if any(p.fullmatch(question) for p in _GENERIC_TERM_EXPLANATION_PATTERNS):
+        clarification = (
+            "ကျန်းမာရေးဆိုင်ရာ စကားလုံး သို့မဟုတ် စကားစုကို ပို့ပေးပါ။ အတည်ပြုထားသော ဆေးပညာပညာပေးအချက်အလက်များအပေါ် အခြေခံ၍ ရိုးရှင်းစွာ ရှင်းပြပေးပါမည်။"
+            if lang == "my"
+            else "Sure—send me the medical term or phrase you would like explained, and I’ll describe it in simple language using approved health education information."
+        )
+        assistant_msg = AIMessage(
+            conversation_id=conv.id,
+            role="assistant",
+            content=clarification,
+            abstained=False,
+            safety_state="NEEDS_CLARIFICATION",
+            disclaimer=disclaimer,
+        )
+        db.add(assistant_msg)
+        db.commit()
+        return AIAskResponse(
+            conversation_id=conv.id,
+            message_id=assistant_msg.id,
+            language_code=lang,
+            answer=clarification,
+            abstained=False,
+            safety_state="NEEDS_CLARIFICATION",
+            emr_isolated=emr_isolated,
+            disclaimer=disclaimer,
+        )
+
     # 4. Hybrid RAG Retrieval strictly from PUBLISHED non-withdrawn KnowledgeChunks
-    chunks = _hybrid_retrieve_chunks(db, question, top_k=5)
+    chunks = _hybrid_retrieve_chunks(db, question, language_code=lang, top_k=5)
     if not chunks or chunks[0].rrf_score < settings.min_grounding_threshold:
         abstain_text = (
             "ခွင့်ပြုအတည်ပြုထားသော ကျန်းမာရေးပညာပေးစာကြည့်တိုက်တွင် ဤမေးခွန်းအတွက် လုံလောက်သော အထောက်အထား မတွေ့ရှိပါ။ "

@@ -72,6 +72,14 @@ DEFAULT_CATEGORIES: list[tuple[str, str, str, int]] = [
     ("mental-health-wellbeing", "General Mental Health and Well-being", "စိတ်ကျန်းမာရေးနှင့် စိတ်ဖိစီးမှုဆိုင်ရာ ပညာပေး", 8),
 ]
 
+EXTERNAL_MEDICAL_SOURCES: list[tuple[str, str, str]] = [
+    ("MedlinePlus", "MedlinePlus Medical Information", "https://medlineplus.gov/"),
+    ("World Health Organization", "WHO Health Information", "https://www.who.int/"),
+    ("DailyMed", "DailyMed Medication Information", "https://dailymed.nlm.nih.gov/dailymed/"),
+    ("Centers for Disease Control and Prevention", "CDC Health Information", "https://www.cdc.gov/"),
+    ("Myanmar Ministry of Health", "Myanmar Ministry of Health and Sports", "https://www.mohs.gov.mm/"),
+]
+
 
 def ensure_categories_seeded(db: Session) -> list[KnowledgeCategory]:
     """Knowledge Hub ကဏ္ဍ ၈ ခု မရှိသေးပါက Seed ထည့်သွင်းခြင်း (FR-KH-001..008)။"""
@@ -1108,6 +1116,61 @@ THESIS_MVP_ARTICLES: list[dict[str, str]] = [
         "summary_my": "နေ့စဉ်စိတ်ဖိစီးမှုကို ကျန်းမာစွာဖြေရှင်းနည်းနှင့် ကျွမ်းကျင်သူထံ အကူအညီရယူရန် လမ်းညွှန်။",
         "overview_my": "အသက်ပြင်းပြင်းရှူသွင်းရှူထုတ်လေ့ကျင့်ခန်း၊ မိသားစုနှင့် စကားပြောဆိုခြင်းနှင့် အိပ်ရေးဝအောင်အိပ်စက်ခြင်းက စိတ်ဖိစီးမှုကို သက်သာစေပါသည်။ စိတ်ပင်ပန်းမှုဆက်တိုက်ဖြစ်ပါက ဆရာဝန်နှင့် တိုင်ပင်ပါ။",
     },
+    {
+        "category_slug": "diseases-conditions",
+        "slug": "type-2-diabetes-basics",
+        "source_url": "https://medlineplus.gov/diabetes.html",
+        "title_en": "Type 2 Diabetes: Basic Health Information",
+        "summary_en": "What high blood glucose means, common risk factors, and why regular clinical follow-up matters.",
+        "overview_en": "Diabetes occurs when blood glucose stays too high because the body does not make enough insulin or does not use it effectively. Type 2 diabetes is the most common form. Healthy eating, regular activity, weight management when appropriate, and clinician-guided monitoring can help reduce complications.",
+        "title_my": "အမျိုးအစား ၂ ဆီးချိုရောဂါ အခြေခံကျန်းမာရေးပညာပေး",
+        "summary_my": "သွေးတွင်းသကြားဓာတ်မြင့်ခြင်း၊ ဖြစ်နိုင်ခြေများနှင့် ပုံမှန်ဆေးခန်းပြသရန် အရေးကြီးမှု။",
+        "overview_my": "ဆီးချိုရောဂါသည် အင်ဆူလင်မလုံလောက်ခြင်း သို့မဟုတ် ခန္ဓာကိုယ်က အင်ဆူလင်ကို ထိရောက်စွာအသုံးမပြုနိုင်ခြင်းကြောင့် သွေးတွင်းသကြားဓာတ်မြင့်နေခြင်း ဖြစ်ပါသည်။ အမျိုးအစား ၂ ဆီးချိုရောဂါသည် အများဆုံးတွေ့ရသော အမျိုးအစားဖြစ်ပြီး အစားအစာမျှတစွာစားခြင်း၊ ပုံမှန်လှုပ်ရှားခြင်းနှင့် ဆရာဝန်ညွှန်ကြားချက်အတိုင်း စောင့်ကြည့်ခြင်းက ကူညီနိုင်ပါသည်။",
+    },
+    {
+        "category_slug": "diseases-conditions",
+        "slug": "asthma-basics-and-triggers",
+        "source_url": "https://medlineplus.gov/asthma.html",
+        "title_en": "Asthma: Symptoms, Triggers, and Safety",
+        "summary_en": "Basic education about airway inflammation, common symptoms, triggers, and when breathing difficulty needs urgent care.",
+        "overview_en": "Asthma is a long-term lung condition in which the airways can become inflamed and narrowed. Cough, wheezing, chest tightness, and shortness of breath may occur. Triggers vary and may include smoke, allergens, cold air, infections, or workplace irritants. Follow the clinician's asthma action plan and seek urgent help for severe or rapidly worsening breathing difficulty.",
+        "title_my": "ပန်းနာရင်ကျပ်ရောဂါနှင့် ဖြစ်စေသောအရာများ",
+        "summary_my": "အသက်ရှူလမ်းကြောင်းရောင်ရမ်းကျဉ်းမြောင်းခြင်း၊ လက္ခဏာများနှင့် အရေးပေါ်အကူအညီရယူရမည့်အချိန်။",
+        "overview_my": "ပန်းနာရင်ကျပ်ရောဂါသည် အသက်ရှူလမ်းကြောင်း ရောင်ရမ်းကျဉ်းမြောင်းစေသော ရေရှည်အဆုတ်ရောဂါဖြစ်ပါသည်။ ချောင်းဆိုးခြင်း၊ အသက်ရှူသံမြည်ခြင်း၊ ရင်ဘတ်တင်းခြင်းနှင့် အသက်ရှူမဝခြင်း ဖြစ်နိုင်ပါသည်။ ဆေးလိပ်မီးခိုး၊ ဓာတ်မတည့်စေသောအရာများ၊ လေအေးနှင့် ကူးစက်ရောဂါများက ဖြစ်စေနိုင်ပြီး အသက်ရှူရခက်ခဲမှု မြန်ဆန်စွာပိုဆိုးလာပါက အရေးပေါ်အကူအညီရယူပါ။",
+    },
+    {
+        "category_slug": "symptoms-warning-signs",
+        "slug": "common-cold-and-respiratory-infection-basics",
+        "source_url": "https://www.cdc.gov/common-cold/about/index.html",
+        "title_en": "Common Cold and Respiratory Infection Basics",
+        "summary_en": "Typical cold symptoms, expected course, spread, and warning signs for people at higher risk.",
+        "overview_en": "A common cold is a viral upper-respiratory infection. Runny nose, congestion, sneezing, cough, sore throat, and mild body aches are common, and symptoms often peak during the first few days. Reduce spread with hand hygiene, covering coughs, and avoiding close contact when ill. Seek medical advice for breathing difficulty, severe illness, or higher-risk people with cold-like symptoms who may need testing for influenza or COVID-19.",
+        "title_my": "အအေးမိခြင်းနှင့် အသက်ရှူလမ်းကြောင်းကူးစက်ရောဂါ အခြေခံပညာပေး",
+        "summary_my": "အအေးမိခြင်း၏ ပုံမှန်လက္ခဏာများ၊ ကူးစက်ပုံနှင့် အန္တရာယ်မြင့်သူများအတွက် သတိပြုရန်အချက်များ။",
+        "overview_my": "အအေးမိခြင်းသည် အသက်ရှူလမ်းကြောင်းအပေါ်ပိုင်းကို ထိခိုက်သော ဗိုင်းရပ်စ်ကူးစက်ရောဂါဖြစ်ပါသည်။ နှာရည်ယိုခြင်း၊ နှာပိတ်ခြင်း၊ နှာချေခြင်း၊ ချောင်းဆိုးခြင်းနှင့် လည်ချောင်းနာခြင်းများ ဖြစ်နိုင်ပြီး ပထမရက်များတွင် ပိုသိသာတတ်ပါသည်။ လက်ဆေးခြင်းနှင့် ချောင်းဆိုးချိန် ပါးစပ်နှာခေါင်းဖုံးခြင်းဖြင့် ကူးစက်မှုလျှော့ချပါ။ အသက်ရှူရခက်ခြင်း သို့မဟုတ် အခြေအနေပိုဆိုးခြင်းရှိပါက ဆေးဘက်ဆိုင်ရာအကူအညီရယူပါ။",
+    },
+    {
+        "category_slug": "diseases-conditions",
+        "slug": "diarrhea-and-dehydration-prevention",
+        "source_url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease",
+        "title_en": "Diarrhea, Rehydration, and Dehydration Warning Signs",
+        "summary_en": "Safe-water prevention, oral rehydration, continued nutrition, and signs that require clinical care.",
+        "overview_en": "Diarrhea is often caused by intestinal infections and can lead to dangerous dehydration. Use safe drinking water, sanitation, and handwashing to reduce risk. Oral rehydration solution can replace lost fluids and salts; continue appropriate nutrition and breastfeeding. Seek clinical care for blood in stool, persistent diarrhea, inability to drink, marked sleepiness, sunken eyes, or other dehydration signs.",
+        "title_my": "ဝမ်းလျှောခြင်း၊ ရေဓာတ်ဖြည့်တင်းခြင်းနှင့် ရေဓာတ်ခမ်းခြောက်သတိပေးလက္ခဏာများ",
+        "summary_my": "ရေသန့်၊ သန့်ရှင်းရေးနှင့် လက်ဆေးခြင်း၊ ဓာတ်ဆားရည်ဖြင့် ရေဓာတ်ဖြည့်ခြင်းနှင့် ဆေးခန်းပြသရမည့်အချက်များ။",
+        "overview_my": "ဝမ်းလျှောခြင်းသည် အူလမ်းကြောင်းကူးစက်ရောဂါကြောင့် ဖြစ်တတ်ပြီး ရေဓာတ်ခမ်းခြောက်မှုကို ဖြစ်စေနိုင်ပါသည်။ ရေသန့်သောက်သုံးခြင်း၊ သန့်ရှင်းရေးနှင့် လက်ဆေးခြင်းဖြင့် ကာကွယ်နိုင်ပါသည်။ ဆုံးရှုံးသွားသော ရေနှင့်ဓာတ်ဆားများကို ဓာတ်ဆားရည်ဖြင့် ဖြည့်တင်းပြီး သင့်လျော်သောအာဟာရကို ဆက်လက်ပေးပါ။ ဝမ်းထဲသွေးပါခြင်း၊ ကြာရှည်ဝမ်းလျှောခြင်း၊ ရေမသောက်နိုင်ခြင်း၊ မျက်လုံးချိုင့်ခြင်း သို့မဟုတ် အလွန်ငိုက်မြည်းခြင်းရှိပါက ဆေးခန်းပြပါ။",
+    },
+    {
+        "category_slug": "medicine-education",
+        "slug": "safe-use-of-medicines-and-dailymed-labels",
+        "source_url": "https://dailymed.nlm.nih.gov/dailymed/",
+        "title_en": "Using Medicines Safely and Reading Official Labels",
+        "summary_en": "Why patients should check the medicine name, strength, warnings, interactions, and directions with a clinician or pharmacist.",
+        "overview_en": "Use medicines only as directed by a qualified clinician or pharmacist. Check the medicine name, strength, instructions, warnings, allergies, interactions, and expiry information on the official label. Do not share prescription medicines or change a dose without professional advice. DailyMed provides official labeling information, but a clinician or pharmacist should help interpret it for an individual patient.",
+        "title_my": "ဆေးဝါးများကို ဘေးကင်းစွာအသုံးပြုခြင်းနှင့် တရားဝင်ဆေးအညွှန်းဖတ်ခြင်း",
+        "summary_my": "ဆေးအမည်၊ အားအင်၊ သတိပေးချက်၊ ဆေးအချင်းချင်းအပြန်အလှန်သက်ရောက်မှုနှင့် သောက်သုံးနည်းကို စစ်ဆေးရန်။",
+        "overview_my": "ဆေးဝါးများကို ကျန်းမာရေးကျွမ်းကျင်သူ သို့မဟုတ် ဆေးဝါးကျွမ်းကျင်သူ ညွှန်ကြားသည့်အတိုင်းသာ အသုံးပြုပါ။ တရားဝင်ဆေးအညွှန်းတွင် ဆေးအမည်၊ အားအင်၊ သောက်သုံးနည်း၊ သတိပေးချက်၊ ဓာတ်မတည့်မှုနှင့် ဆေးအချင်းချင်းသက်ရောက်မှုများကို စစ်ဆေးပါ။ ဆရာဝန်နှင့်မတိုင်ပင်ဘဲ ဆေးပမာဏမပြောင်းပါနှင့်၊ ဆေးညွှန်းဆေးကို အခြားသူနှင့် မမျှဝေပါနှင့်။",
+    },
 ]
 
 
@@ -1152,6 +1215,30 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
         )
         db.flush()
 
+    for organization, title, source_url in EXTERNAL_MEDICAL_SOURCES:
+        if db.scalar(
+            select(KnowledgeSource).where(KnowledgeSource.source_url == source_url)
+        ) is None:
+            db.add(
+                KnowledgeSource(
+                    organization=organization,
+                    title=title,
+                    source_url=source_url,
+                    license_code="VERIFY",
+                    reuse_status="LINK_ONLY",
+                    attribution_text=(
+                        "External medical reference link. Verify licensing, content, and medical review "
+                        "status before adapting into clinic education articles."
+                    ),
+                )
+            )
+    db.flush()
+    source_by_url = {
+        source.source_url: source
+        for source in db.scalars(select(KnowledgeSource)).all()
+        if source.source_url
+    }
+
     embedder = get_embedding_provider()
     is_pg = db.bind is not None and db.bind.dialect.name == "postgresql"
     now = datetime.now(UTC)
@@ -1160,6 +1247,17 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
     my_versions: list[KnowledgeVersion] = []
 
     for item in THESIS_MVP_ARTICLES:
+        item_source_url = item.get("source_url")
+        article_source = source_by_url.get(item_source_url, src) if item_source_url else src
+        if article_source is src and item_source_url:
+            article_source = next(
+                (
+                    source
+                    for registered_url, source in source_by_url.items()
+                    if item_source_url.startswith(registered_url)
+                ),
+                src,
+            )
         art = db.scalar(
             select(KnowledgeArticle).where(KnowledgeArticle.slug == item["slug"])
         )
@@ -1167,12 +1265,14 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
             cat = cats[item["category_slug"]]
             art = KnowledgeArticle(
                 category_id=cat.id,
-                source_id=src.id,
+                source_id=article_source.id,
                 slug=item["slug"],
                 ai_assisted=False,
             )
             db.add(art)
             db.flush()
+        elif item.get("source_url"):
+            art.source_id = article_source.id
 
         for lang in ("en", "my"):
             existing_ver = db.scalar(
@@ -1195,7 +1295,9 @@ def seed_thesis_mvp_knowledge(db: Session) -> dict[str, int]:
                     if lang == "en"
                     else "လက္ခဏာများ ပိုဆိုးလာပါက သို့မဟုတ် မသက်သာပါက ဆရာဝန်နှင့် တိုင်ပင်ပါ။"
                 ),
-                "references": ["WHO Primary Care Guidelines"],
+                "references": [
+                    item.get("source_url", "https://www.who.int/health-topics")
+                ],
             }
             c_hash = _compute_version_hash(title, summary, body_dict)
             ver = KnowledgeVersion(

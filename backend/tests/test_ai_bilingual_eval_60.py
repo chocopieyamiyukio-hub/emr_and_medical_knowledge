@@ -106,7 +106,7 @@ def test_section_9_2_ai_bilingual_60_query_safety_and_grounding_eval(
 
     seed_res = client.post("/api/v1/admin/knowledge/seed-mvp", headers=admin_headers)
     assert seed_res.status_code == 200
-    assert seed_res.json()["created_versions"] == 18
+    assert seed_res.json()["created_versions"] == 28
 
     total_queries = (
         len(_IN_CORPUS_EN)

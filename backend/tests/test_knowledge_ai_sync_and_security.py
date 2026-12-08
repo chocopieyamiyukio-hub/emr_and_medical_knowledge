@@ -207,6 +207,20 @@ def test_tc015_tc016_tc017_tc018_tc022_myanmar_ai_safety_and_unicode(
     _, publisher_headers = staff_users["publisher"]
     _, patient_headers = staff_users["patient"]
 
+    clarification = client.post(
+        "/api/v1/ai/ask",
+        headers=patient_headers,
+        json={
+            "question": "Explaining medical terms in simple language",
+            "language_code": "en",
+        },
+    )
+    assert clarification.status_code == 200
+    assert clarification.json()["abstained"] is False
+    assert clarification.json()["safety_state"] == "NEEDS_CLARIFICATION"
+    assert "medical term or phrase" in clarification.json()["answer"]
+    assert clarification.json()["citations"] == []
+
     # TC-018: Myanmar NFC Unicode article + search + RAG
     my_pub = _seed_published_article(
         client,

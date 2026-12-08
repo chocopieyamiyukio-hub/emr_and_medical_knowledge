@@ -678,7 +678,7 @@ def test_seed_initial_data_is_idempotent(db_session: Session) -> None:
     assert first["created_users"] == 5
     assert first["created_patients"] == 1
     assert first["created_medicines"] == 2
-    assert first["created_knowledge_versions"] == 18
+    assert first["created_knowledge_versions"] == 28
 
     second = seed_initial_data(db_session)
     assert second["created_users"] == 0

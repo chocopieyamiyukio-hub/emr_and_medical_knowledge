@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite/sqflite.dart' show Database, DatabaseExecutor, DatabaseFactory;
 import 'package:sqflite_sqlcipher/sqflite.dart' as sqlcipher;
 import 'package:uuid/uuid.dart';
@@ -41,6 +43,19 @@ class ClinicalDbService {
           version: 1,
           onCreate: (db, _) => _createTables(db),
         ),
+      );
+      return _db!;
+    }
+
+    // Chrome/web cannot use the SQLCipher platform channel. The shared
+    // sqflite web factory is configured in main() and persists via IndexedDB.
+    if (kIsWeb) {
+      final dbFolder = await sqflite.getDatabasesPath();
+      final dbPath = _customDbPath ?? p.join(dbFolder, 'smart_clinic_secure.db');
+      _db = await sqflite.openDatabase(
+        dbPath,
+        version: 1,
+        onCreate: (db, _) => _createTables(db),
       );
       return _db!;
     }

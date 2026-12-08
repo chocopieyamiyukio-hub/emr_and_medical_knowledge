@@ -3,14 +3,24 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../models/ai_message_model.dart';
 
-/// Verified AI Citation Card (Article Title, Version, Language, Source Organization) (FR-AI-003)။
+/// Verified AI Citation Card (Article Title, Source Organization) (FR-AI-003)။
 class CitationCard extends StatelessWidget {
-  const CitationCard({super.key, required this.citation});
+  const CitationCard({
+    super.key,
+    required this.citation,
+    this.lang = 'en',
+  });
 
   final AiCitationModel citation;
+  final String lang;
 
   @override
   Widget build(BuildContext context) {
+    final isMy = lang == 'my';
+    final sourceLabel = isMy
+        ? 'ရင်းမြစ် - ${citation.sourceOrganization}'
+        : 'Source: ${citation.sourceOrganization}';
+
     return Container(
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.all(10),
@@ -29,7 +39,7 @@ class CitationCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${citation.title} (v${citation.versionNumber} · ${citation.languageCode.toUpperCase()})',
+                  citation.title,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppColors.knowledgePrimaryDark,
@@ -38,8 +48,7 @@ class CitationCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Source: ${citation.sourceOrganization}'
-                  '${citation.lastReviewedAt != null ? ' · Reviewed: ${citation.lastReviewedAt!.substring(0, 10)}' : ''}',
+                  sourceLabel,
                   style: const TextStyle(fontSize: 12, color: AppColors.neutralSlate),
                 ),
               ],

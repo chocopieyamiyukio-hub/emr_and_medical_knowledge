@@ -16,11 +16,7 @@ import '../../services/dio_client_service.dart';
 
 /// Public Bilingual Medical Knowledge Hub (Categories, FTS5/pg_trgm Search, Offline Packs, Bookmarks, Governance) (FR-KH)။
 class KnowledgeHubScreen extends StatefulWidget {
-  const KnowledgeHubScreen({
-    super.key,
-    required this.lang,
-    this.currentUser,
-  });
+  const KnowledgeHubScreen({super.key, required this.lang, this.currentUser});
 
   final String lang;
   final UserModel? currentUser;
@@ -60,30 +56,42 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
           .toList();
     } on DioException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
+      messenger.showSnackBar(
+        SnackBar(content: Text(dioClient.parseError(e).message)),
+      );
       return;
     }
     if (!mounted) return;
 
     var selectedCatId = categories.isNotEmpty ? categories.first.id : '';
-    var selectedSourceId = sources.isNotEmpty ? sources.first['id'] as String : '';
+    var selectedSourceId = sources.isNotEmpty
+        ? sources.first['id'] as String
+        : '';
     var draftLang = widget.lang == 'my' ? 'my' : 'en';
-    String? activeArticleId =
-        loadedArticles.isNotEmpty ? loadedArticles.first.articleId : null;
-    String? activeVersionId =
-        loadedArticles.isNotEmpty ? loadedArticles.first.versionId : null;
+    String? activeArticleId = loadedArticles.isNotEmpty
+        ? loadedArticles.first.articleId
+        : null;
+    String? activeVersionId = loadedArticles.isNotEmpty
+        ? loadedArticles.first.versionId
+        : null;
     var workflowStatus = loadedArticles.isNotEmpty ? 'PUBLISHED' : 'NONE';
 
     final orgCtrl = TextEditingController(text: 'WHO Primary Care');
-    final srcTitleCtrl = TextEditingController(text: 'Essential Medicines & Health Guide');
+    final srcTitleCtrl = TextEditingController(
+      text: 'Essential Medicines & Health Guide',
+    );
     final licenseCtrl = TextEditingController(text: 'CC-BY-4.0');
-    final attribCtrl = TextEditingController(text: 'World Health Organization (CC-BY-4.0)');
+    final attribCtrl = TextEditingController(
+      text: 'World Health Organization (CC-BY-4.0)',
+    );
 
     final slugCtrl = TextEditingController();
     final titleCtrl = TextEditingController();
     final summaryCtrl = TextEditingController();
     final overviewCtrl = TextEditingController();
-    final withdrawReasonCtrl = TextEditingController(text: 'Superseded by updated clinical guidance');
+    final withdrawReasonCtrl = TextEditingController(
+      text: 'Superseded by updated clinical guidance',
+    );
     final articleIdCtrl = TextEditingController(text: activeArticleId ?? '');
     final versionIdCtrl = TextEditingController(text: activeVersionId ?? '');
 
@@ -92,278 +100,568 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
           final u = widget.currentUser!;
-          final canAuthor = u.hasRole('ADMIN') || u.hasPermission('CONTENT_AUTHOR');
-          final canReview = u.hasRole('ADMIN') || u.hasPermission('CONTENT_REVIEW');
-          final canPublish = u.hasRole('ADMIN') || u.hasPermission('CONTENT_PUBLISH');
+          final canAuthor =
+              u.hasRole('ADMIN') || u.hasPermission('CONTENT_AUTHOR');
+          final canReview =
+              u.hasRole('ADMIN') || u.hasPermission('CONTENT_REVIEW');
+          final canPublish =
+              u.hasRole('ADMIN') || u.hasPermission('CONTENT_PUBLISH');
+
+          final screen = MediaQuery.sizeOf(ctx);
+          final dialogWidth = screen.width < 720 ? screen.width - 32 : 720.0;
+          final dialogHeight = (screen.height * 0.76).clamp(420.0, 760.0);
+
+          Widget sectionHeading(String number, String title) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.knowledgePrimary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Text(
+                      number,
+                      style: TextStyle(
+                        color: AppColors.knowledgePrimaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(ctx).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
 
           return AlertDialog(
-            title: const Text('Knowledge Editorial Governance (FR-KH-009..018)'),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 24,
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+            contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 0),
+            actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            title: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.fact_check_outlined,
+                  color: AppColors.knowledgePrimary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Knowledge Governance',
+                    style: Theme.of(ctx).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
             content: SizedBox(
-              width: 520,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (canAuthor) ...[
-                      const Text('1. Register Source & License', style: TextStyle(fontWeight: FontWeight.bold)),
-                      TextField(controller: orgCtrl, decoration: const InputDecoration(labelText: 'Organization')),
-                      TextField(controller: srcTitleCtrl, decoration: const InputDecoration(labelText: 'Source Title')),
-                      TextField(controller: licenseCtrl, decoration: const InputDecoration(labelText: 'License Code')),
-                      TextField(controller: attribCtrl, decoration: const InputDecoration(labelText: 'Attribution Text')),
-                      const SizedBox(height: 6),
-                      OutlinedButton(
-                        onPressed: () async {
-                          try {
-                            final res = await dioClient.client.post<Map<String, dynamic>>(
-                              ApiEndpoints.adminKnowledgeSources,
-                              data: {
-                                'organization': orgCtrl.text.trim(),
-                                'title': srcTitleCtrl.text.trim(),
-                                'license_code': licenseCtrl.text.trim(),
-                                'reuse_status': 'APPROVED',
-                                'attribution_text': attribCtrl.text.trim(),
-                              },
-                            );
-                            final created = res.data!;
-                            setLocal(() {
-                              sources = [created, ...sources];
-                              selectedSourceId = created['id'] as String;
-                            });
-                            messenger.showSnackBar(const SnackBar(content: Text('Source registered.')));
-                          } on DioException catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                          }
-                        },
-                        child: const Text('Register Source'),
+              width: dialogWidth,
+              height: dialogHeight,
+              child: Scrollbar(
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(right: 12, bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Register sources, prepare drafts, and move articles through review.',
+                        style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                      const Divider(height: 20),
-                      const Text('2. Create Bilingual Draft Article', style: TextStyle(fontWeight: FontWeight.bold)),
-                      if (categories.isNotEmpty)
+                      const SizedBox(height: 20),
+                      if (canAuthor) ...[
+                        sectionHeading('1', 'Register source and license'),
+                        TextField(
+                          controller: orgCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Organization',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: srcTitleCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Source Title',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: licenseCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'License Code',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: attribCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Attribution Text',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton(
+                          onPressed: () async {
+                            try {
+                              final res = await dioClient.client
+                                  .post<Map<String, dynamic>>(
+                                    ApiEndpoints.adminKnowledgeSources,
+                                    data: {
+                                      'organization': orgCtrl.text.trim(),
+                                      'title': srcTitleCtrl.text.trim(),
+                                      'license_code': licenseCtrl.text.trim(),
+                                      'reuse_status': 'APPROVED',
+                                      'attribution_text': attribCtrl.text
+                                          .trim(),
+                                    },
+                                  );
+                              final created = res.data!;
+                              setLocal(() {
+                                sources = [created, ...sources];
+                                selectedSourceId = created['id'] as String;
+                              });
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Source registered.'),
+                                ),
+                              );
+                            } on DioException catch (e) {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    dioClient.parseError(e).message,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('Register Source'),
+                        ),
+                        const Divider(height: 32),
+                        sectionHeading('2', 'Create bilingual draft article'),
+                        if (categories.isNotEmpty)
+                          DropdownButtonFormField<String>(
+                            initialValue: selectedCatId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Category',
+                            ),
+                            menuMaxHeight: 320,
+                            items: categories
+                                .map(
+                                  (c) => DropdownMenuItem<String>(
+                                    value: c.id,
+                                    child: Text(c.localizedName(widget.lang)),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setLocal(() => selectedCatId = v);
+                            },
+                          ),
+                        if (sources.isNotEmpty)
+                          DropdownButtonFormField<String>(
+                            initialValue: selectedSourceId,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Approved Source',
+                            ),
+                            menuMaxHeight: 320,
+                            items: sources
+                                .map(
+                                  (s) => DropdownMenuItem<String>(
+                                    value: s['id'] as String,
+                                    child: Text(
+                                      '${s['organization']} — ${s['license_code']}',
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setLocal(() => selectedSourceId = v);
+                              }
+                            },
+                          ),
                         DropdownButtonFormField<String>(
-                          initialValue: selectedCatId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Category'),
-                          items: categories
-                              .map((c) => DropdownMenuItem<String>(value: c.id, child: Text(c.localizedName(widget.lang))))
-                              .toList(),
+                          initialValue: draftLang,
+                          decoration: const InputDecoration(
+                            labelText: 'Language',
+                          ),
+                          menuMaxHeight: 160,
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'en',
+                              child: Text('English (en)'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'my',
+                              child: Text('Myanmar (my)'),
+                            ),
+                          ],
                           onChanged: (v) {
-                            if (v != null) setLocal(() => selectedCatId = v);
+                            if (v != null) setLocal(() => draftLang = v);
                           },
                         ),
-                      if (sources.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          initialValue: selectedSourceId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Approved Source'),
-                          items: sources
-                              .map((s) => DropdownMenuItem<String>(value: s['id'] as String, child: Text('${s['organization']} — ${s['license_code']}')))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) setLocal(() => selectedSourceId = v);
-                          },
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: slugCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Slug (lowercase a-z0-9-)',
+                          ),
                         ),
-                      DropdownButtonFormField<String>(
-                        initialValue: draftLang,
-                        decoration: const InputDecoration(labelText: 'Language'),
-                        items: const [
-                          DropdownMenuItem(value: 'en', child: Text('English (en)')),
-                          DropdownMenuItem(value: 'my', child: Text('Myanmar (my)')),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setLocal(() => draftLang = v);
-                        },
-                      ),
-                      TextField(controller: slugCtrl, decoration: const InputDecoration(labelText: 'Slug (lowercase a-z0-9-)')),
-                      TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Article Title (>=3 chars)')),
-                      TextField(controller: summaryCtrl, decoration: const InputDecoration(labelText: 'Summary (>=10 chars)')),
-                      TextField(controller: overviewCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Overview Section (>=10 chars)')),
-                      const SizedBox(height: 6),
-                      FilledButton(
-                        onPressed: () async {
-                          if (selectedCatId.isEmpty || selectedSourceId.isEmpty) return;
-                          try {
-                            final res = await dioClient.client.post<Map<String, dynamic>>(
-                              ApiEndpoints.adminKnowledgeArticles,
-                              data: {
-                                'category_id': selectedCatId,
-                                'source_id': selectedSourceId,
-                                'slug': slugCtrl.text.trim(),
-                                'language_code': draftLang,
-                                'title': titleCtrl.text.trim(),
-                                'summary': summaryCtrl.text.trim(),
-                                'body_json': {
-                                  'overview': overviewCtrl.text.trim(),
-                                },
-                              },
-                            );
-                            final d = res.data!;
-                            final ver = Map<String, dynamic>.from(d['version'] as Map);
-                            setLocal(() {
-                              activeArticleId = d['article_id'] as String;
-                              activeVersionId = ver['id'] as String;
-                              articleIdCtrl.text = activeArticleId!;
-                              versionIdCtrl.text = activeVersionId!;
-                              workflowStatus = ver['status'] as String;
-                            });
-                            messenger.showSnackBar(const SnackBar(content: Text('Draft article created.')));
-                          } on DioException catch (e) {
-                            messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                          }
-                        },
-                        child: const Text('Save Draft Article'),
-                      ),
-                      const Divider(height: 20),
-                    ],
-                    Text(
-                      '3. Editorial State Machine (Current: $workflowStatus)',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    if (loadedArticles.isNotEmpty)
-                      DropdownButtonFormField<KnowledgeArticleModel>(
-                        initialValue: loadedArticles.first,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Quick-Pick Published Article'),
-                        items: loadedArticles
-                            .map((a) => DropdownMenuItem<KnowledgeArticleModel>(value: a, child: Text('${a.title} (${a.languageCode})')))
-                            .toList(),
-                        onChanged: (art) {
-                          if (art != null) {
-                            setLocal(() {
-                              activeArticleId = art.articleId;
-                              activeVersionId = art.versionId;
-                              articleIdCtrl.text = art.articleId;
-                              versionIdCtrl.text = art.versionId;
-                              workflowStatus = 'PUBLISHED';
-                            });
-                          }
-                        },
-                      ),
-                    TextField(controller: articleIdCtrl, decoration: const InputDecoration(labelText: 'Target Article UUID')),
-                    TextField(controller: versionIdCtrl, decoration: const InputDecoration(labelText: 'Target Version UUID')),
-                    TextField(controller: withdrawReasonCtrl, decoration: const InputDecoration(labelText: 'Withdrawal Reason (for Withdraw)')),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if (canAuthor)
-                          OutlinedButton(
-                            onPressed: () async {
-                              final aId = articleIdCtrl.text.trim();
-                              final vId = versionIdCtrl.text.trim();
-                              if (aId.isEmpty) return;
-                              try {
-                                final res = await dioClient.client.post<Map<String, dynamic>>(
-                                  ApiEndpoints.adminKnowledgeSubmitReview(aId),
-                                  queryParameters: {if (vId.isNotEmpty) 'version_id': vId},
-                                );
-                                setLocal(() => workflowStatus = res.data!['status'] as String);
-                                messenger.showSnackBar(const SnackBar(content: Text('Submitted for dual review.')));
-                              } on DioException catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                              }
-                            },
-                            child: const Text('Submit Review'),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: titleCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Article Title (>=3 chars)',
                           ),
-                        if (canReview) ...[
-                          OutlinedButton(
-                            onPressed: () async {
-                              final aId = articleIdCtrl.text.trim();
-                              final vId = versionIdCtrl.text.trim();
-                              if (aId.isEmpty || vId.isEmpty) return;
-                              try {
-                                final res = await dioClient.client.post<Map<String, dynamic>>(
-                                  ApiEndpoints.adminKnowledgeApprove(aId),
-                                  data: {
-                                    'version_id': vId,
-                                    'review_type': 'MEDICAL',
-                                    'decision': 'APPROVED',
-                                  },
-                                );
-                                setLocal(() => workflowStatus = res.data!['status'] as String);
-                                messenger.showSnackBar(const SnackBar(content: Text('Medical review approved.')));
-                              } on DioException catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                              }
-                            },
-                            child: const Text('Approve Medical'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: summaryCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Summary (>=10 chars)',
                           ),
-                          OutlinedButton(
-                            onPressed: () async {
-                              final aId = articleIdCtrl.text.trim();
-                              final vId = versionIdCtrl.text.trim();
-                              if (aId.isEmpty || vId.isEmpty) return;
-                              try {
-                                final res = await dioClient.client.post<Map<String, dynamic>>(
-                                  ApiEndpoints.adminKnowledgeApprove(aId),
-                                  data: {
-                                    'version_id': vId,
-                                    'review_type': 'TRANSLATION',
-                                    'decision': 'APPROVED',
-                                  },
-                                );
-                                setLocal(() => workflowStatus = res.data!['status'] as String);
-                                messenger.showSnackBar(const SnackBar(content: Text('Translation review approved.')));
-                              } on DioException catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                              }
-                            },
-                            child: const Text('Approve Translation'),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: overviewCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Overview Section (>=10 chars)',
                           ),
-                        ],
-                        if (canPublish) ...[
-                          FilledButton(
-                            onPressed: () async {
-                              final aId = articleIdCtrl.text.trim();
-                              final vId = versionIdCtrl.text.trim();
-                              if (aId.isEmpty || vId.isEmpty) return;
-                              try {
-                                await dioClient.client.post<Map<String, dynamic>>(
-                                  ApiEndpoints.adminKnowledgePublish(aId),
-                                  data: {'version_id': vId},
-                                );
-                                setLocal(() => workflowStatus = 'PUBLISHED');
-                                kBloc.add(KnowledgeHubLoaded(languageCode: widget.lang));
-                                messenger.showSnackBar(const SnackBar(content: Text('Published!')));
-                              } on DioException catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                              }
-                            },
-                            child: const Text('Publish'),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(foregroundColor: AppColors.dangerRed),
-                            onPressed: () async {
-                              final aId = articleIdCtrl.text.trim();
-                              final vId = versionIdCtrl.text.trim();
-                              if (aId.isEmpty) return;
-                              try {
-                                await dioClient.client.post<Map<String, dynamic>>(
-                                  ApiEndpoints.adminKnowledgeWithdraw(aId),
-                                  data: {
-                                    if (vId.isNotEmpty) 'version_id': vId,
-                                    'reason': withdrawReasonCtrl.text.trim(),
-                                  },
-                                );
-                                setLocal(() => workflowStatus = 'WITHDRAWN');
-                                kBloc.add(const KnowledgeDeltaSynced());
-                                messenger.showSnackBar(const SnackBar(content: Text('Article withdrawn & sync delta queued.')));
-                              } on DioException catch (e) {
-                                messenger.showSnackBar(SnackBar(content: Text(dioClient.parseError(e).message)));
-                              }
-                            },
-                            child: const Text('Withdraw'),
-                          ),
-                        ],
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: () async {
+                            if (selectedCatId.isEmpty ||
+                                selectedSourceId.isEmpty) {
+                              return;
+                            }
+                            try {
+                              final res = await dioClient.client
+                                  .post<Map<String, dynamic>>(
+                                    ApiEndpoints.adminKnowledgeArticles,
+                                    data: {
+                                      'category_id': selectedCatId,
+                                      'source_id': selectedSourceId,
+                                      'slug': slugCtrl.text.trim(),
+                                      'language_code': draftLang,
+                                      'title': titleCtrl.text.trim(),
+                                      'summary': summaryCtrl.text.trim(),
+                                      'body_json': {
+                                        'overview': overviewCtrl.text.trim(),
+                                      },
+                                    },
+                                  );
+                              final d = res.data!;
+                              final ver = Map<String, dynamic>.from(
+                                d['version'] as Map,
+                              );
+                              setLocal(() {
+                                activeArticleId = d['article_id'] as String;
+                                activeVersionId = ver['id'] as String;
+                                articleIdCtrl.text = activeArticleId!;
+                                versionIdCtrl.text = activeVersionId!;
+                                workflowStatus = ver['status'] as String;
+                              });
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Draft article created.'),
+                                ),
+                              );
+                            } on DioException catch (e) {
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    dioClient.parseError(e).message,
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('Save Draft Article'),
+                        ),
+                        const Divider(height: 32),
                       ],
-                    ),
-                  ],
+                      sectionHeading(
+                        '3',
+                        'Editorial workflow · $workflowStatus',
+                      ),
+                      if (loadedArticles.isNotEmpty)
+                        DropdownButtonFormField<KnowledgeArticleModel>(
+                          initialValue: loadedArticles.first,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Quick-Pick Published Article',
+                          ),
+                          menuMaxHeight: 320,
+                          items: loadedArticles
+                              .map(
+                                (a) => DropdownMenuItem<KnowledgeArticleModel>(
+                                  value: a,
+                                  child: Text('${a.title} (${a.languageCode})'),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (art) {
+                            if (art != null) {
+                              setLocal(() {
+                                activeArticleId = art.articleId;
+                                activeVersionId = art.versionId;
+                                articleIdCtrl.text = art.articleId;
+                                versionIdCtrl.text = art.versionId;
+                                workflowStatus = 'PUBLISHED';
+                              });
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: articleIdCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Target Article UUID',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: versionIdCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Target Version UUID',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: withdrawReasonCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Withdrawal Reason (for Withdraw)',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (canAuthor)
+                            OutlinedButton(
+                              onPressed: () async {
+                                final aId = articleIdCtrl.text.trim();
+                                final vId = versionIdCtrl.text.trim();
+                                if (aId.isEmpty) return;
+                                try {
+                                  final res = await dioClient.client
+                                      .post<Map<String, dynamic>>(
+                                        ApiEndpoints.adminKnowledgeSubmitReview(
+                                          aId,
+                                        ),
+                                        queryParameters: {
+                                          if (vId.isNotEmpty) 'version_id': vId,
+                                        },
+                                      );
+                                  setLocal(
+                                    () => workflowStatus =
+                                        res.data!['status'] as String,
+                                  );
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Submitted for dual review.',
+                                      ),
+                                    ),
+                                  );
+                                } on DioException catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        dioClient.parseError(e).message,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Submit Review'),
+                            ),
+                          if (canReview) ...[
+                            OutlinedButton(
+                              onPressed: () async {
+                                final aId = articleIdCtrl.text.trim();
+                                final vId = versionIdCtrl.text.trim();
+                                if (aId.isEmpty || vId.isEmpty) return;
+                                try {
+                                  final res = await dioClient.client
+                                      .post<Map<String, dynamic>>(
+                                        ApiEndpoints.adminKnowledgeApprove(aId),
+                                        data: {
+                                          'version_id': vId,
+                                          'review_type': 'MEDICAL',
+                                          'decision': 'APPROVED',
+                                        },
+                                      );
+                                  setLocal(
+                                    () => workflowStatus =
+                                        res.data!['status'] as String,
+                                  );
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Medical review approved.'),
+                                    ),
+                                  );
+                                } on DioException catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        dioClient.parseError(e).message,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Approve Medical'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () async {
+                                final aId = articleIdCtrl.text.trim();
+                                final vId = versionIdCtrl.text.trim();
+                                if (aId.isEmpty || vId.isEmpty) return;
+                                try {
+                                  final res = await dioClient.client
+                                      .post<Map<String, dynamic>>(
+                                        ApiEndpoints.adminKnowledgeApprove(aId),
+                                        data: {
+                                          'version_id': vId,
+                                          'review_type': 'TRANSLATION',
+                                          'decision': 'APPROVED',
+                                        },
+                                      );
+                                  setLocal(
+                                    () => workflowStatus =
+                                        res.data!['status'] as String,
+                                  );
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Translation review approved.',
+                                      ),
+                                    ),
+                                  );
+                                } on DioException catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        dioClient.parseError(e).message,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Approve Translation'),
+                            ),
+                          ],
+                          if (canPublish) ...[
+                            FilledButton(
+                              onPressed: () async {
+                                final aId = articleIdCtrl.text.trim();
+                                final vId = versionIdCtrl.text.trim();
+                                if (aId.isEmpty || vId.isEmpty) return;
+                                try {
+                                  await dioClient.client
+                                      .post<Map<String, dynamic>>(
+                                        ApiEndpoints.adminKnowledgePublish(aId),
+                                        data: {'version_id': vId},
+                                      );
+                                  setLocal(() => workflowStatus = 'PUBLISHED');
+                                  kBloc.add(
+                                    KnowledgeHubLoaded(
+                                      languageCode: widget.lang,
+                                    ),
+                                  );
+                                  messenger.showSnackBar(
+                                    const SnackBar(content: Text('Published!')),
+                                  );
+                                } on DioException catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        dioClient.parseError(e).message,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Publish'),
+                            ),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.dangerRed,
+                              ),
+                              onPressed: () async {
+                                final aId = articleIdCtrl.text.trim();
+                                final vId = versionIdCtrl.text.trim();
+                                if (aId.isEmpty) return;
+                                try {
+                                  await dioClient.client.post<
+                                    Map<String, dynamic>
+                                  >(
+                                    ApiEndpoints.adminKnowledgeWithdraw(aId),
+                                    data: {
+                                      if (vId.isNotEmpty) 'version_id': vId,
+                                      'reason': withdrawReasonCtrl.text.trim(),
+                                    },
+                                  );
+                                  setLocal(() => workflowStatus = 'WITHDRAWN');
+                                  kBloc.add(const KnowledgeDeltaSynced());
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Article withdrawn & sync delta queued.',
+                                      ),
+                                    ),
+                                  );
+                                } on DioException catch (e) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        dioClient.parseError(e).message,
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: const Text('Withdraw'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+              TextButton.icon(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close),
+                label: const Text('Close'),
+              ),
             ],
           );
         },
@@ -374,7 +672,9 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<KnowledgeBloc>().add(KnowledgeHubLoaded(languageCode: widget.lang));
+    context.read<KnowledgeBloc>().add(
+      KnowledgeHubLoaded(languageCode: widget.lang),
+    );
   }
 
   @override
@@ -384,15 +684,15 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
       final q = _searchCtrl.text.trim();
       if (q.isNotEmpty) {
         context.read<KnowledgeBloc>().add(
-              KnowledgeSearched(query: q, languageCode: widget.lang),
-            );
+          KnowledgeSearched(query: q, languageCode: widget.lang),
+        );
       } else {
         context.read<KnowledgeBloc>().add(
-              KnowledgeHubLoaded(
-                categorySlug: _selectedCategory,
-                languageCode: widget.lang,
-              ),
-            );
+          KnowledgeHubLoaded(
+            categorySlug: _selectedCategory,
+            languageCode: widget.lang,
+          ),
+        );
       }
     }
   }
@@ -430,13 +730,18 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                     ),
                     IconButton(
                       icon: Icon(
-                        art.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                        art.isBookmarked
+                            ? Icons.bookmark
+                            : Icons.bookmark_border,
                         color: AppColors.knowledgePrimary,
                       ),
                       onPressed: () {
                         context.read<KnowledgeBloc>().add(
-                              KnowledgeBookmarkToggled(art.articleId, !art.isBookmarked),
-                            );
+                          KnowledgeBookmarkToggled(
+                            art.articleId,
+                            !art.isBookmarked,
+                          ),
+                        );
                         Navigator.pop(ctx);
                       },
                     ),
@@ -445,17 +750,26 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    Chip(label: Text('v${art.versionNumber} · ${art.languageCode.toUpperCase()}')),
+                    Chip(
+                      label: Text(
+                        'v${art.versionNumber} · ${art.languageCode.toUpperCase()}',
+                      ),
+                    ),
                     Chip(label: Text(art.source.organization)),
                     if (art.isCachedOffline)
                       Chip(
                         avatar: const Icon(Icons.offline_pin, size: 16),
-                        label: Text(AppStrings.t(widget.lang, 'knowledge_offline_badge')),
+                        label: Text(
+                          AppStrings.t(widget.lang, 'knowledge_offline_badge'),
+                        ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(art.summary, style: const TextStyle(fontWeight: FontWeight.w500)),
+                Text(
+                  art.summary,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
                 const Divider(height: 24),
                 ...art.bodyJson.entries.map(
                   (entry) => Padding(
@@ -483,12 +797,18 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                 const Divider(height: 24),
                 Text(
                   'Attribution: ${art.source.attributionText} (${art.source.licenseCode})',
-                  style: const TextStyle(fontSize: 12, color: AppColors.neutralSlate),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.neutralSlate,
+                  ),
                 ),
                 if (art.lastReviewedAt != null)
                   Text(
                     'Last Reviewed: ${art.lastReviewedAt!.toIso8601String().substring(0, 10)}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.neutralSlate),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.neutralSlate,
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Container(
@@ -522,7 +842,9 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                         if (msg.length < 3) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Feedback ကို အနည်းဆုံး ၃ လုံး ရေးသားပါ။'),
+                              content: Text(
+                                'Feedback ကို အနည်းဆုံး ၃ လုံး ရေးသားပါ။',
+                              ),
                             ),
                           );
                           return;
@@ -537,12 +859,18 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                           );
                           if (ctx.mounted) Navigator.pop(ctx);
                           messenger.showSnackBar(
-                            const SnackBar(content: Text('Feedback ပေးပို့ပြီးပါပြီ။')),
+                            const SnackBar(
+                              content: Text('Feedback ပေးပို့ပြီးပါပြီ။'),
+                            ),
                           );
                         } on ApiException catch (e) {
-                          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(e.message)),
+                          );
                         } catch (e) {
-                          messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(e.toString())),
+                          );
                         }
                       },
                       child: const Text('Send'),
@@ -578,8 +906,8 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                         prefixIcon: const Icon(Icons.search),
                       ),
                       onSubmitted: (q) => context.read<KnowledgeBloc>().add(
-                            KnowledgeSearched(query: q, languageCode: widget.lang),
-                          ),
+                        KnowledgeSearched(query: q, languageCode: widget.lang),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -589,17 +917,21 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                         tooltip: 'Editorial Governance (Author/Review/Publish)',
                         icon: const Icon(Icons.edit_document),
                         onPressed: () => _openGovernanceDialog(
-                          kState is KnowledgeLoaded ? kState.categories : const [],
-                          kState is KnowledgeLoaded ? kState.articles : const [],
+                          kState is KnowledgeLoaded
+                              ? kState.categories
+                              : const [],
+                          kState is KnowledgeLoaded
+                              ? kState.articles
+                              : const [],
                         ),
                       ),
                     ),
                   IconButton(
                     tooltip: 'Sync Knowledge Delta & Withdrawals',
                     icon: const Icon(Icons.sync),
-                    onPressed: () => context
-                        .read<KnowledgeBloc>()
-                        .add(const KnowledgeDeltaSynced()),
+                    onPressed: () => context.read<KnowledgeBloc>().add(
+                      const KnowledgeDeltaSynced(),
+                    ),
                   ),
                 ],
               ),
@@ -619,12 +951,15 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                           children: [
                             Text(
                               state.message,
-                              style: const TextStyle(color: AppColors.dangerRed),
+                              style: const TextStyle(
+                                color: AppColors.dangerRed,
+                              ),
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
                             FilledButton.icon(
-                              onPressed: () => context.read<KnowledgeBloc>().add(
+                              onPressed: () =>
+                                  context.read<KnowledgeBloc>().add(
                                     KnowledgeHubLoaded(
                                       categorySlug: _selectedCategory,
                                       languageCode: widget.lang,
@@ -666,8 +1001,10 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                                   onSelected: (_) {
                                     setState(() => _selectedCategory = null);
                                     context.read<KnowledgeBloc>().add(
-                                          KnowledgeHubLoaded(languageCode: widget.lang),
-                                        );
+                                      KnowledgeHubLoaded(
+                                        languageCode: widget.lang,
+                                      ),
+                                    );
                                   },
                                 ),
                               ),
@@ -678,13 +1015,15 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                                     label: Text(c.localizedName(widget.lang)),
                                     selected: _selectedCategory == c.slug,
                                     onSelected: (_) {
-                                      setState(() => _selectedCategory = c.slug);
+                                      setState(
+                                        () => _selectedCategory = c.slug,
+                                      );
                                       context.read<KnowledgeBloc>().add(
-                                            KnowledgeHubLoaded(
-                                              categorySlug: c.slug,
-                                              languageCode: widget.lang,
-                                            ),
-                                          );
+                                        KnowledgeHubLoaded(
+                                          categorySlug: c.slug,
+                                          languageCode: widget.lang,
+                                        ),
+                                      );
                                     },
                                   ),
                                 ),
@@ -701,9 +1040,16 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                           ...state.packs.map(
                             (p) => Card(
                               child: ListTile(
-                                leading: const Icon(Icons.download_for_offline, color: AppColors.knowledgePrimary),
-                                title: Text('${p.name} (${p.languageCode.toUpperCase()})'),
-                                subtitle: Text('v${p.versionTag} · ${(p.sizeBytes / 1024).toStringAsFixed(1)} KB'),
+                                leading: const Icon(
+                                  Icons.download_for_offline,
+                                  color: AppColors.knowledgePrimary,
+                                ),
+                                title: Text(
+                                  '${p.name} (${p.languageCode.toUpperCase()})',
+                                ),
+                                subtitle: Text(
+                                  'v${p.versionTag} · ${(p.sizeBytes / 1024).toStringAsFixed(1)} KB',
+                                ),
                                 trailing: FilledButton(
                                   onPressed: () => context
                                       .read<KnowledgeBloc>()
@@ -730,7 +1076,10 @@ class _KnowledgeHubScreenState extends State<KnowledgeHubScreen> {
                                 spacing: 4,
                                 children: [
                                   if (art.isCachedOffline)
-                                    const Icon(Icons.offline_pin, color: AppColors.onlineGreen),
+                                    const Icon(
+                                      Icons.offline_pin,
+                                      color: AppColors.onlineGreen,
+                                    ),
                                   IconButton(
                                     icon: const Icon(Icons.download_outlined),
                                     tooltip: 'Save Offline',
