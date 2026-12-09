@@ -15,10 +15,12 @@ from app.config.security import (
     ROLE_DOCTOR,
     ROLE_NURSE,
     ROLE_PATIENT,
+    ROLE_PHARMACIST,
     ROLE_RECEPTIONIST,
     AppError,
     AuthenticatedUser,
 )
+from app.controllers import stock_ledger
 from app.controllers.admin_controller import record_audit_log, record_sync_change
 from app.models.encounter_model import ClinicalEncounter
 from app.models.patient_model import Patient
@@ -29,7 +31,6 @@ from app.models.pharmacy_model import (
     MedicineBatch,
     Prescription,
     PrescriptionItem,
-    StockBalance,
 )
 from app.schemas.pharmacy_schema import (
     BatchResponse,
@@ -58,6 +59,10 @@ ALLERGY_CLASS_SYNONYMS: dict[str, set[str]] = {
 
 def _to_medicine_response(med: Medicine) -> MedicineResponse:
     today = date.today()
+    if med.batches:
+        available = sum(b.batch_qty for b in med.batches if stock_ledger.is_dispensable(b, today))
+    else:
+        available = med.stock_qty
     return MedicineResponse(
         id=med.id,
         name=med.name,
@@ -67,8 +72,13 @@ def _to_medicine_response(med: Medicine) -> MedicineResponse:
         unit=med.unit,
         unit_price=med.unit_price,
         stock_qty=med.stock_qty,
+        available_qty=available,
         reorder_level=med.reorder_level,
-        low_stock_alert=med.stock_qty <= med.reorder_level,
+        low_stock_alert=available <= med.reorder_level,
+        barcode=med.barcode,
+        is_otc=med.is_otc,
+        is_controlled=med.is_controlled,
+        category=med.category,
         batches=[
             BatchResponse(
                 id=b.id,
@@ -77,6 +87,10 @@ def _to_medicine_response(med: Medicine) -> MedicineResponse:
                 expiry_date=b.expiry_date,
                 batch_qty=b.batch_qty,
                 is_expired=b.expiry_date < today,
+                is_quarantined=b.is_quarantined,
+                cost_price=b.cost_price,
+                selling_price=b.selling_price,
+                supplier_id=b.supplier_id,
             )
             for b in sorted(med.batches, key=lambda x: x.expiry_date)
             if b.batch_qty > 0
@@ -150,20 +164,54 @@ def _check_allergy_conflicts(
     return warnings
 
 
+INVENTORY_MANAGER_ROLES = (ROLE_ADMIN, ROLE_PHARMACIST)
+CATALOG_VIEW_ROLES = (ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE, ROLE_RECEPTIONIST, ROLE_PHARMACIST)
+
+
+def _ensure_barcode_unique(db: Session, barcode: str | None, exclude_id: UUID | None = None) -> None:
+    if barcode is None:
+        return
+    stmt = select(Medicine).where(Medicine.barcode == barcode)
+    if exclude_id is not None:
+        stmt = stmt.where(Medicine.id != exclude_id)
+    if db.scalar(stmt) is not None:
+        raise AppError(
+            status_code=409,
+            code="BARCODE_EXISTS",
+            message=f"Barcode '{barcode}' ကို အခြားဆေးဝါးတွင် အသုံးပြုပြီးဖြစ်ပါသည်။",
+        )
+
+
 def list_medicines(
     db: Session,
     actor: AuthenticatedUser,
     low_stock_only: bool = False,
 ) -> list[MedicineResponse]:
     """Medicine Catalog နှင့် Stock/Batch ကြည့်ရှုခြင်း (FR-PHARM-001, 005)။"""
-    if not actor.has_role(ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE, ROLE_RECEPTIONIST):
+    if not actor.has_role(*CATALOG_VIEW_ROLES):
         raise AppError(status_code=403, code="FORBIDDEN", message="ဆေးဝါး Catalog ကြည့်ရှုခွင့်မရှိပါ။")
 
     stmt = select(Medicine).where(Medicine.is_deleted.is_(False)).order_by(Medicine.name)
-    rows = db.scalars(stmt).all()
+    responses = [_to_medicine_response(m) for m in db.scalars(stmt).all()]
     if low_stock_only:
-        rows = [m for m in rows if m.stock_qty <= m.reorder_level]
-    return [_to_medicine_response(m) for m in rows]
+        responses = [r for r in responses if r.low_stock_alert]
+    return responses
+
+
+def get_medicine_by_barcode(
+    db: Session,
+    actor: AuthenticatedUser,
+    barcode: str,
+) -> MedicineResponse:
+    """Barcode Scan ဖြင့် ဆေးဝါးရှာဖွေခြင်း (FR-INV-011)။"""
+    if not actor.has_role(*CATALOG_VIEW_ROLES):
+        raise AppError(status_code=403, code="FORBIDDEN", message="ဆေးဝါး Catalog ကြည့်ရှုခွင့်မရှိပါ။")
+    med = db.scalar(
+        select(Medicine).where(Medicine.barcode == barcode.strip(), Medicine.is_deleted.is_(False))
+    )
+    if med is None:
+        raise AppError(status_code=404, code="MEDICINE_NOT_FOUND", message="Barcode နှင့် ကိုက်ညီသော ဆေးဝါးမတွေ့ရှိပါ။")
+    return _to_medicine_response(med)
 
 
 def create_medicine(
@@ -171,9 +219,14 @@ def create_medicine(
     actor: AuthenticatedUser,
     payload: MedicineCreateRequest,
 ) -> MedicineResponse:
-    """Admin မှ ဆေးဝါးအသစ် ထည့်သွင်းခြင်း (FR-PHARM-001, 002)။"""
-    if not actor.has_role(ROLE_ADMIN):
-        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သာ ဆေးဝါး Catalog ပြင်ဆင်နိုင်ပါသည်။")
+    """Admin / Pharmacist မှ ဆေးဝါးအသစ် ထည့်သွင်းခြင်း (FR-PHARM-001, 002, FR-INV-011, 013)။"""
+    if not actor.has_role(*INVENTORY_MANAGER_ROLES):
+        raise AppError(
+            status_code=403,
+            code="FORBIDDEN",
+            message="Admin သို့မဟုတ် Pharmacist သာ ဆေးဝါး Catalog ပြင်ဆင်နိုင်ပါသည်။",
+        )
+    _ensure_barcode_unique(db, payload.barcode)
 
     med = Medicine(
         name=payload.name,
@@ -182,32 +235,38 @@ def create_medicine(
         formulation=payload.formulation,
         unit=payload.unit,
         unit_price=payload.unit_price.quantize(Decimal("0.01")),
-        stock_qty=payload.initial_stock_qty,
+        stock_qty=0,
         reorder_level=payload.reorder_level,
+        barcode=payload.barcode,
+        is_otc=payload.is_otc,
+        is_controlled=payload.is_controlled,
+        category=payload.category,
     )
     db.add(med)
     db.flush()
+    stock_ledger.sync_stock_cache(db, med)
 
-    db.add(StockBalance(medicine_id=med.id, available_qty=payload.initial_stock_qty))
     if payload.initial_stock_qty > 0:
         batch = MedicineBatch(
             medicine_id=med.id,
             batch_number=payload.batch_number or "INIT-001",
             expiry_date=payload.expiry_date or date(2028, 12, 31),
-            batch_qty=payload.initial_stock_qty,
+            batch_qty=0,
+            received_at=datetime.now(UTC),
         )
         db.add(batch)
         db.flush()
-        db.add(
-            InventoryTransaction(
-                medicine_id=med.id,
-                batch_id=batch.id,
-                actor_id=actor.id,
-                txn_type="RESTOCK",
-                qty_delta=payload.initial_stock_qty,
-                balance_after=med.stock_qty,
-                reason="Initial catalog stock",
-            )
+        txn = stock_ledger.post_movement(
+            db,
+            med=med,
+            batch=batch,
+            qty_delta=payload.initial_stock_qty,
+            txn_type=stock_ledger.TXN_RESTOCK,
+            actor_id=actor.id,
+            reason="Initial catalog stock",
+        )
+        stock_ledger.record_controlled_entry(
+            db, med=med, txn=txn, actor_id=actor.id, note="Initial catalog stock"
         )
 
     record_audit_log(
@@ -229,9 +288,9 @@ def update_medicine(
     medicine_id: UUID,
     payload: MedicineUpdateRequest,
 ) -> MedicineResponse:
-    """Admin မှ ဆေးဝါး Catalog အချက်အလက် ပြင်ဆင်ခြင်း။"""
-    if not actor.has_role(ROLE_ADMIN):
-        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သာ ပြင်ဆင်နိုင်ပါသည်။")
+    """Admin / Pharmacist မှ ဆေးဝါး Catalog အချက်အလက် ပြင်ဆင်ခြင်း။"""
+    if not actor.has_role(*INVENTORY_MANAGER_ROLES):
+        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သို့မဟုတ် Pharmacist သာ ပြင်ဆင်နိုင်ပါသည်။")
     med = db.get(Medicine, medicine_id)
     if med is None or med.is_deleted:
         raise AppError(status_code=404, code="MEDICINE_NOT_FOUND", message="ဆေးဝါးမတွေ့ရှိပါ။")
@@ -250,6 +309,15 @@ def update_medicine(
         med.unit_price = payload.unit_price.quantize(Decimal("0.01"))
     if payload.reorder_level is not None:
         med.reorder_level = payload.reorder_level
+    if payload.barcode is not None:
+        _ensure_barcode_unique(db, payload.barcode, exclude_id=med.id)
+        med.barcode = payload.barcode
+    if payload.is_otc is not None:
+        med.is_otc = payload.is_otc
+    if payload.is_controlled is not None:
+        med.is_controlled = payload.is_controlled
+    if payload.category is not None:
+        med.category = payload.category
 
     record_audit_log(
         db=db,
@@ -292,66 +360,73 @@ def restock_medicine(
     actor: AuthenticatedUser,
     payload: RestockRequest,
 ) -> MedicineResponse:
-    """Batch & Expiry ပါဝင်သော Stock ဖြည့်တင်းမှု Ledger (FR-PHARM-003, 006)။"""
-    if not actor.has_role(ROLE_ADMIN):
-        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သာ Restock လုပ်နိုင်ပါသည်။")
-    med = db.get(Medicine, payload.medicine_id)
-    if med is None or med.is_deleted:
-        raise AppError(status_code=404, code="MEDICINE_NOT_FOUND", message="ဆေးဝါးမတွေ့ရှိပါ။")
-
-    batch = db.scalar(
-        select(MedicineBatch).where(
-            MedicineBatch.medicine_id == med.id,
-            MedicineBatch.batch_number == payload.batch_number,
+    """Batch & Expiry ပါဝင်သော Stock ဖြည့်တင်းမှု Ledger (FR-PHARM-003, 006, FR-INV-004)။"""
+    if not actor.has_role(*INVENTORY_MANAGER_ROLES):
+        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သို့မဟုတ် Pharmacist သာ Restock လုပ်နိုင်ပါသည်။")
+    if payload.expiry_date < date.today():
+        raise AppError(
+            status_code=422,
+            code="EXPIRED_BATCH_RECEIPT",
+            message="သက်တမ်းကုန်ဆုံးပြီးသော Batch ကို လက်ခံ၍မရပါ။",
         )
-    )
-    if batch is None:
-        batch = MedicineBatch(
-            medicine_id=med.id,
-            batch_number=payload.batch_number,
-            expiry_date=payload.expiry_date,
-            batch_qty=payload.quantity,
-        )
-        db.add(batch)
-        db.flush()
-    else:
-        if batch.batch_qty > 0 and batch.expiry_date != payload.expiry_date:
-            raise AppError(
-                status_code=409,
-                code="BATCH_EXPIRY_MISMATCH",
-                message="တူညီသော Batch number အတွက် Expiry date မတူညီပါ；Batch number အသစ်အသုံးပြုပါ။",
+    try:
+        med = stock_ledger.lock_medicine(db, payload.medicine_id)
+        batch = db.scalar(
+            select(MedicineBatch)
+            .where(
+                MedicineBatch.medicine_id == med.id,
+                MedicineBatch.batch_number == payload.batch_number,
             )
-        batch.batch_qty += payload.quantity
-        batch.expiry_date = payload.expiry_date
+            .with_for_update()
+        )
+        if batch is None:
+            batch = MedicineBatch(
+                medicine_id=med.id,
+                batch_number=payload.batch_number,
+                expiry_date=payload.expiry_date,
+                batch_qty=0,
+                cost_price=payload.cost_price,
+                received_at=datetime.now(UTC),
+            )
+            db.add(batch)
+            db.flush()
+        else:
+            if batch.batch_qty > 0 and batch.expiry_date != payload.expiry_date:
+                raise AppError(
+                    status_code=409,
+                    code="BATCH_EXPIRY_MISMATCH",
+                    message="တူညီသော Batch number အတွက် Expiry date မတူညီပါ；Batch number အသစ်အသုံးပြုပါ။",
+                )
+            batch.expiry_date = payload.expiry_date
+            batch.is_quarantined = False
+            if payload.cost_price is not None:
+                batch.cost_price = payload.cost_price
 
-    before_qty = med.stock_qty
-    med.stock_qty += payload.quantity
-    sb = db.get(StockBalance, med.id)
-    if sb is None:
-        db.add(StockBalance(medicine_id=med.id, available_qty=med.stock_qty))
-    else:
-        sb.available_qty = med.stock_qty
-
-    db.add(
-        InventoryTransaction(
-            medicine_id=med.id,
-            batch_id=batch.id,
-            actor_id=actor.id,
-            txn_type="RESTOCK",
+        before_qty = med.stock_qty
+        txn = stock_ledger.post_movement(
+            db,
+            med=med,
+            batch=batch,
             qty_delta=payload.quantity,
-            balance_after=med.stock_qty,
+            txn_type=stock_ledger.TXN_RESTOCK,
+            actor_id=actor.id,
             reason=payload.reason,
         )
-    )
-    record_audit_log(
-        db=db,
-        actor_id=actor.id,
-        action="STOCK_RESTOCKED",
-        entity_type="MEDICINE",
-        entity_id=med.id,
-        before_after={"before": before_qty, "after": med.stock_qty, "batch": payload.batch_number},
-    )
-    db.commit()
+        stock_ledger.record_controlled_entry(
+            db, med=med, txn=txn, actor_id=actor.id, note=payload.reason
+        )
+        record_audit_log(
+            db=db,
+            actor_id=actor.id,
+            action="STOCK_RESTOCKED",
+            entity_type="MEDICINE",
+            entity_id=med.id,
+            before_after={"before": before_qty, "after": med.stock_qty, "batch": payload.batch_number},
+        )
+        db.commit()
+    except AppError:
+        db.rollback()
+        raise
     db.refresh(med)
     return _to_medicine_response(med)
 
@@ -361,62 +436,88 @@ def adjust_medicine_stock(
     actor: AuthenticatedUser,
     payload: StockAdjustRequest,
 ) -> MedicineResponse:
-    """Audited Stock Adjustment (Before/After + Reason ပါ) (FR-PHARM-003, 010)။"""
-    if not actor.has_role(ROLE_ADMIN):
-        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သာ Stock Adjust လုပ်နိုင်ပါသည်။")
+    """Audited Stock Adjustment (Before/After + Reason ပါ) (FR-PHARM-003, 010)။
 
-    med = db.get(Medicine, payload.medicine_id)
-    if med is None or med.is_deleted:
-        raise AppError(status_code=404, code="MEDICINE_NOT_FOUND", message="ဆေးဝါးမတွေ့ရှိပါ။")
+    `batch_id` မပါသော Negative Adjustment ကို သက်တမ်းအစောဆုံး Batch မှစ၍ ခွဲနှုတ်သည်။
+    Batch-tracked ဆေးဝါးအတွက် Positive Adjustment တွင် `batch_id` မဖြစ်မနေ လိုအပ်သည်။
+    """
+    if not actor.has_role(*INVENTORY_MANAGER_ROLES):
+        raise AppError(status_code=403, code="FORBIDDEN", message="Admin သို့မဟုတ် Pharmacist သာ Stock Adjust လုပ်နိုင်ပါသည်။")
 
-    new_qty = med.stock_qty + payload.qty_delta
-    if new_qty < 0:
-        raise AppError(
-            status_code=409,
-            code="NEGATIVE_STOCK_FORBIDDEN",
-            message="Stock balance သည် သုညအောက် မကျနိုင်ပါ။",
-        )
-
-    if payload.batch_id is not None:
-        batch = db.get(MedicineBatch, payload.batch_id)
-        if batch is None or batch.medicine_id != med.id:
-            raise AppError(status_code=404, code="BATCH_NOT_FOUND", message="Batch မတွေ့ရှိပါ။")
-        if batch.batch_qty + payload.qty_delta < 0:
+    try:
+        med = stock_ledger.lock_medicine(db, payload.medicine_id)
+        before_qty = med.stock_qty
+        if med.stock_qty + payload.qty_delta < 0:
             raise AppError(
                 status_code=409,
-                code="NEGATIVE_BATCH_FORBIDDEN",
-                message="Batch quantity သည် သုညအောက် မကျနိုင်ပါ။",
+                code="NEGATIVE_STOCK_FORBIDDEN",
+                message="Stock balance သည် သုညအောက် မကျနိုင်ပါ။",
             )
-        batch.batch_qty += payload.qty_delta
 
-    before_qty = med.stock_qty
-    med.stock_qty = new_qty
-    sb = db.get(StockBalance, med.id)
-    if sb is None:
-        db.add(StockBalance(medicine_id=med.id, available_qty=new_qty))
-    else:
-        sb.available_qty = new_qty
+        txns: list[InventoryTransaction] = []
+        if payload.batch_id is not None:
+            batch = stock_ledger.lock_batch(db, payload.batch_id, med.id)
+            txns.append(
+                stock_ledger.post_movement(
+                    db,
+                    med=med,
+                    batch=batch,
+                    qty_delta=payload.qty_delta,
+                    txn_type=stock_ledger.TXN_ADJUST,
+                    actor_id=actor.id,
+                    reason=payload.reason,
+                )
+            )
+        elif stock_ledger.is_batch_tracked(db, med.id) and payload.qty_delta < 0:
+            remaining = -payload.qty_delta
+            for batch in stock_ledger.medicine_batches(db, med.id):
+                if remaining <= 0:
+                    break
+                if batch.batch_qty <= 0:
+                    continue
+                take = min(batch.batch_qty, remaining)
+                txns.append(
+                    stock_ledger.post_movement(
+                        db,
+                        med=med,
+                        batch=batch,
+                        qty_delta=-take,
+                        txn_type=stock_ledger.TXN_ADJUST,
+                        actor_id=actor.id,
+                        reason=payload.reason,
+                    )
+                )
+                remaining -= take
+        else:
+            # Legacy non-batch stock (သို့) Batch-tracked + positive (BATCH_REQUIRED 422)
+            txns.append(
+                stock_ledger.post_movement(
+                    db,
+                    med=med,
+                    batch=None,
+                    qty_delta=payload.qty_delta,
+                    txn_type=stock_ledger.TXN_ADJUST,
+                    actor_id=actor.id,
+                    reason=payload.reason,
+                )
+            )
+        for txn in txns:
+            stock_ledger.record_controlled_entry(
+                db, med=med, txn=txn, actor_id=actor.id, note=payload.reason
+            )
 
-    db.add(
-        InventoryTransaction(
-            medicine_id=med.id,
-            batch_id=payload.batch_id,
+        record_audit_log(
+            db=db,
             actor_id=actor.id,
-            txn_type="ADJUST",
-            qty_delta=payload.qty_delta,
-            balance_after=new_qty,
-            reason=payload.reason,
+            action="STOCK_ADJUSTED",
+            entity_type="MEDICINE",
+            entity_id=med.id,
+            before_after={"before": before_qty, "after": med.stock_qty, "reason": payload.reason},
         )
-    )
-    record_audit_log(
-        db=db,
-        actor_id=actor.id,
-        action="STOCK_ADJUSTED",
-        entity_type="MEDICINE",
-        entity_id=med.id,
-        before_after={"before": before_qty, "after": new_qty, "reason": payload.reason},
-    )
-    db.commit()
+        db.commit()
+    except AppError:
+        db.rollback()
+        raise
     db.refresh(med)
     return _to_medicine_response(med)
 
@@ -427,7 +528,7 @@ def list_inventory_transactions(
     medicine_id: UUID | None = None,
 ) -> list[InventoryTransactionResponse]:
     """Inventory Ledger Transactions ကြည့်ရှုခြင်း။"""
-    if not actor.has_role(ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE):
+    if not actor.has_role(ROLE_ADMIN, ROLE_DOCTOR, ROLE_NURSE, ROLE_PHARMACIST):
         raise AppError(status_code=403, code="FORBIDDEN", message="ကြည့်ရှုခွင့်မရှိပါ။")
     stmt = select(InventoryTransaction).order_by(InventoryTransaction.created_at.desc()).limit(200)
     if medicine_id is not None:
@@ -632,12 +733,13 @@ def dispense_prescription(
     actor: AuthenticatedUser,
     payload: DispenseRequest,
 ) -> PrescriptionResponse:
-    """Deadlock-free (`medicine_id` UUID ascending `FOR UPDATE`) ACID Stock Deduction (FR-PHARM-007, 008, TC-008)။"""
-    if not actor.has_role(ROLE_DOCTOR, ROLE_NURSE):
+    """Deadlock-free (`medicine_id` UUID ascending `FOR UPDATE`) ACID FEFO Stock Deduction
+    (FR-PHARM-007, 008, FR-INV-005, FR-INV-013, TC-008)။"""
+    if not actor.has_role(ROLE_DOCTOR, ROLE_NURSE, ROLE_PHARMACIST):
         raise AppError(
             status_code=403,
             code="FORBIDDEN_DISPENSING",
-            message="Doctor သို့မဟုတ် Nurse များသာ ဆေးထုတ်ပေးနိုင်ပါသည်။",
+            message="Doctor, Nurse သို့မဟုတ် Pharmacist များသာ ဆေးထုတ်ပေးနိုင်ပါသည်။",
         )
 
     rx = db.get(Prescription, payload.prescription_id)
@@ -661,46 +763,28 @@ def dispense_prescription(
 
     try:
         # Deadlock ကာကွယ်ရန် medicine_id UUID ascending order ဖြင့် SELECT ... FOR UPDATE Lock ချခြင်း
-        locked_meds: dict[UUID, Medicine] = {}
-        for med_id in sorted_medicine_ids:
-            med = db.scalar(
-                select(Medicine).where(Medicine.id == med_id).with_for_update()
-            )
-            if med is None or med.is_deleted:
-                raise AppError(
-                    status_code=404,
-                    code="MEDICINE_NOT_FOUND",
-                    message=f"ဆေးဝါး {med_id} မတွေ့ရှိပါ။",
-                )
-            locked_meds[med_id] = med
+        locked_meds: dict[UUID, Medicine] = {
+            med_id: stock_ledger.lock_medicine(db, med_id) for med_id in sorted_medicine_ids
+        }
 
-        # Item တစ်ခုချင်းစီအတွက် Stock နှင့် Non-Expired Batch စစ်ဆေးနှုတ်ယူခြင်း
+        if any(m.is_controlled for m in locked_meds.values()) and not (payload.notes or "").strip():
+            raise AppError(
+                status_code=422,
+                code="CONTROLLED_NOTE_REQUIRED",
+                message="Controlled Drug ထုတ်ပေးရာတွင် Pharmacist မှတ်ချက် (notes) မဖြစ်မနေ လိုအပ်ပါသည်။",
+            )
+
         for item in rx.items:
             med = locked_meds[item.medicine_id]
-            if med.stock_qty < item.quantity:
-                raise AppError(
-                    status_code=409,
-                    code="INSUFFICIENT_STOCK",
-                    message=f"'{med.name}' လက်ကျန်မလုံလောက်ပါ (လိုအပ်: {item.quantity}, ရှိ: {med.stock_qty})။",
-                )
-
             override_batch_id = payload.batch_overrides.get(med.id)
+            allocations: list[tuple[MedicineBatch, int]]
             if override_batch_id is not None:
-                batch = db.scalar(
-                    select(MedicineBatch)
-                    .where(
-                        MedicineBatch.id == override_batch_id,
-                        MedicineBatch.medicine_id == med.id,
-                    )
-                    .with_for_update()
-                )
-                if batch is None:
-                    raise AppError(status_code=404, code="BATCH_NOT_FOUND", message="Batch မတွေ့ရှိပါ။")
-                if batch.expiry_date < today:
+                batch = stock_ledger.lock_batch(db, override_batch_id, med.id)
+                if batch.expiry_date < today or batch.is_quarantined:
                     raise AppError(
                         status_code=409,
                         code="EXPIRED_BATCH",
-                        message=f"Batch '{batch.batch_number}' သည် သက်တမ်းကုန်ဆုံးနေပါပြီ။",
+                        message=f"Batch '{batch.batch_number}' သည် သက်တမ်းကုန်ဆုံး/Quarantine ဖြစ်နေပါသည်။",
                     )
                 if batch.batch_qty < item.quantity:
                     raise AppError(
@@ -708,73 +792,36 @@ def dispense_prescription(
                         code="INSUFFICIENT_BATCH_STOCK",
                         message=f"Batch '{batch.batch_number}' လက်ကျန်မလုံလောက်ပါ။",
                     )
-                selected_allocations = [(batch, item.quantity)]
+                allocations = [(batch, item.quantity)]
             else:
-                # FEFO (First-Expired-First-Out) ဖြင့် သက်တမ်းမကုန်သေးသော Batches များမှ နှုတ်ယူခြင်း
-                valid_batches = db.scalars(
-                    select(MedicineBatch)
-                    .where(
-                        MedicineBatch.medicine_id == med.id,
-                        MedicineBatch.batch_qty > 0,
-                        MedicineBatch.expiry_date >= today,
-                    )
-                    .order_by(MedicineBatch.expiry_date.asc())
-                    .with_for_update()
-                ).all()
+                # FEFO (First-Expired-First-Out) - Legacy non-batch ဆေးဝါးအတွက် ဗလာ
+                allocations = stock_ledger.allocate_fefo(db, med, item.quantity, today)
 
-                # Batch record များ ရှိနေပါက သက်တမ်းမကုန်သေးသော Batch stock လုံလောက်မှု မဖြစ်မနေ စစ်ဆေးသည်
-                all_batches_count = len(med.batches)
-                if all_batches_count > 0:
-                    valid_total = sum(b.batch_qty for b in valid_batches)
-                    if valid_total < item.quantity:
-                        raise AppError(
-                            status_code=409,
-                            code="EXPIRED_OR_INSUFFICIENT_BATCH",
-                            message=f"'{med.name}' အတွက် သက်တမ်းမကုန်သေးသော Batch လက်ကျန် မလုံလောက်ပါ။",
-                        )
-                    remaining = item.quantity
-                    selected_allocations = []
-                    for b in valid_batches:
-                        if remaining <= 0:
-                            break
-                        take = min(b.batch_qty, remaining)
-                        selected_allocations.append((b, take))
-                        remaining -= take
-                else:
-                    selected_allocations = []
-
-            med.stock_qty -= item.quantity
-            sb = db.get(StockBalance, med.id)
-            if sb is not None:
-                sb.available_qty = med.stock_qty
-
-            if selected_allocations:
-                for batch, take in selected_allocations:
-                    batch.batch_qty -= take
-                    db.add(
-                        InventoryTransaction(
-                            medicine_id=med.id,
-                            batch_id=batch.id,
-                            prescription_id=rx.id,
-                            actor_id=actor.id,
-                            txn_type="DISPENSE",
-                            qty_delta=-take,
-                            balance_after=med.stock_qty,
-                            reason=f"Dispensed Rx {rx.id} (Batch {batch.batch_number})",
-                        )
-                    )
-            else:
-                db.add(
-                    InventoryTransaction(
-                        medicine_id=med.id,
-                        batch_id=None,
-                        prescription_id=rx.id,
-                        actor_id=actor.id,
-                        txn_type="DISPENSE",
-                        qty_delta=-item.quantity,
-                        balance_after=med.stock_qty,
-                        reason=f"Dispensed Rx {rx.id}",
-                    )
+            draws: list[tuple[MedicineBatch | None, int]] = (
+                [(b, q) for b, q in allocations] if allocations else [(None, item.quantity)]
+            )
+            for batch_or_none, take in draws:
+                label = f" (Batch {batch_or_none.batch_number})" if batch_or_none else ""
+                txn = stock_ledger.post_movement(
+                    db,
+                    med=med,
+                    batch=batch_or_none,
+                    qty_delta=-take,
+                    txn_type=stock_ledger.TXN_DISPENSE,
+                    actor_id=actor.id,
+                    reason=f"Dispensed Rx {rx.id}{label}",
+                    prescription_id=rx.id,
+                    reference_type="PRESCRIPTION",
+                    reference_id=rx.id,
+                )
+                stock_ledger.record_controlled_entry(
+                    db,
+                    med=med,
+                    txn=txn,
+                    actor_id=actor.id,
+                    note=payload.notes or "",
+                    patient_id=rx.patient_id,
+                    prescription_id=rx.id,
                 )
 
         rx.status = "DISPENSED"
@@ -839,69 +886,78 @@ def void_prescription(
         raise AppError(status_code=409, code="ALREADY_CANCELLED", message="ပယ်ဖျက်ပြီးသား ဖြစ်ပါသည်။")
 
     was_dispensed = rx.status == "DISPENSED"
-    if was_dispensed:
-        dispense_txns = db.scalars(
-            select(InventoryTransaction).where(
-                InventoryTransaction.prescription_id == rx.id,
-                InventoryTransaction.txn_type == "DISPENSE",
-            )
-        ).all()
-        for txn in dispense_txns:
-            med = db.scalar(
-                select(Medicine).where(Medicine.id == txn.medicine_id).with_for_update()
-            )
-            if med is None:
-                continue
-            restore_qty = abs(txn.qty_delta)
-            med.stock_qty += restore_qty
-            sb = db.get(StockBalance, med.id)
-            if sb is not None:
-                sb.available_qty = med.stock_qty
-            if txn.batch_id is not None:
-                batch = db.get(MedicineBatch, txn.batch_id)
-                if batch is not None:
-                    batch.batch_qty += restore_qty
-            db.add(
-                InventoryTransaction(
-                    medicine_id=med.id,
-                    batch_id=txn.batch_id,
-                    prescription_id=rx.id,
-                    actor_id=actor.id,
-                    txn_type="VOID_RETURN",
-                    qty_delta=restore_qty,
-                    balance_after=med.stock_qty,
-                    reason=f"Void Rx {rx.id}: {payload.reason}",
+    try:
+        if was_dispensed:
+            dispense_txns = db.scalars(
+                select(InventoryTransaction).where(
+                    InventoryTransaction.prescription_id == rx.id,
+                    InventoryTransaction.txn_type == stock_ledger.TXN_DISPENSE,
                 )
-            )
-        for rec in db.scalars(
-            select(DispensingRecord).where(DispensingRecord.prescription_id == rx.id)
-        ).all():
-            rec.status = "VOIDED"
+            ).all()
+            for txn in sorted(dispense_txns, key=lambda t: str(t.medicine_id)):
+                med = db.scalar(
+                    select(Medicine).where(Medicine.id == txn.medicine_id).with_for_update()
+                )
+                if med is None:
+                    continue
+                batch = (
+                    stock_ledger.lock_batch(db, txn.batch_id, med.id)
+                    if txn.batch_id is not None
+                    else None
+                )
+                return_txn = stock_ledger.post_movement(
+                    db,
+                    med=med,
+                    batch=batch,
+                    qty_delta=abs(txn.qty_delta),
+                    txn_type=stock_ledger.TXN_VOID_RETURN,
+                    actor_id=actor.id,
+                    reason=f"Void Rx {rx.id}: {payload.reason}",
+                    prescription_id=rx.id,
+                    reference_type="PRESCRIPTION",
+                    reference_id=rx.id,
+                )
+                stock_ledger.record_controlled_entry(
+                    db,
+                    med=med,
+                    txn=return_txn,
+                    actor_id=actor.id,
+                    note=f"Void return: {payload.reason}",
+                    patient_id=rx.patient_id,
+                    prescription_id=rx.id,
+                )
+            for rec in db.scalars(
+                select(DispensingRecord).where(DispensingRecord.prescription_id == rx.id)
+            ).all():
+                rec.status = "VOIDED"
 
-    rx.status = "CANCELLED"
-    rx.version += 1
-    record_audit_log(
-        db=db,
-        actor_id=actor.id,
-        action="PRESCRIPTION_VOIDED",
-        entity_type="PRESCRIPTION",
-        entity_id=rx.id,
-        before_after={"was_dispensed": was_dispensed, "reason": payload.reason},
-    )
-    record_sync_change(
-        db=db,
-        entity_type="PRESCRIPTION",
-        entity_id=rx.id,
-        operation="UPSERT",
-        version=rx.version,
-        payload_snapshot={
-            "id": str(rx.id),
-            "patient_id": str(rx.patient_id),
-            "encounter_id": str(rx.encounter_id),
-            "status": rx.status,
-            "version": rx.version,
-        },
-    )
-    db.commit()
+        rx.status = "CANCELLED"
+        rx.version += 1
+        record_audit_log(
+            db=db,
+            actor_id=actor.id,
+            action="PRESCRIPTION_VOIDED",
+            entity_type="PRESCRIPTION",
+            entity_id=rx.id,
+            before_after={"was_dispensed": was_dispensed, "reason": payload.reason},
+        )
+        record_sync_change(
+            db=db,
+            entity_type="PRESCRIPTION",
+            entity_id=rx.id,
+            operation="UPSERT",
+            version=rx.version,
+            payload_snapshot={
+                "id": str(rx.id),
+                "patient_id": str(rx.patient_id),
+                "encounter_id": str(rx.encounter_id),
+                "status": rx.status,
+                "version": rx.version,
+            },
+        )
+        db.commit()
+    except AppError:
+        db.rollback()
+        raise
     db.refresh(rx)
     return _to_prescription_response(db, rx)

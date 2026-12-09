@@ -675,7 +675,8 @@ def test_sync_and_auth_regression_guards(
 def test_seed_initial_data_is_idempotent(db_session: Session) -> None:
     """Starter RBAC users, patient profile, medicines နှင့် MVP knowledge seeding သည် idempotent ဖြစ်ကြောင်း စစ်ဆေးခြင်း။"""
     first = seed_initial_data(db_session)
-    assert first["created_users"] == 5
+    assert first["created_users"] == 8  # 5 base + Phase 2 PHARMACIST, LAB_TECH, CASHIER
+    assert first["created_suppliers"] == 1
     assert first["created_patients"] == 1
     assert first["created_medicines"] == 2
     assert first["created_knowledge_versions"] == 28

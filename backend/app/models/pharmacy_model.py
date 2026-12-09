@@ -49,6 +49,11 @@ class Medicine(Base):
     )
     stock_qty: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     reorder_level: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    # Phase 2 (FR-INV-011, FR-INV-013): Barcode, OTC / Controlled flags, Category
+    barcode: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
+    is_otc: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_controlled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    category: Mapped[str | None] = mapped_column(String(80), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -80,6 +85,14 @@ class MedicineBatch(Base):
     batch_number: Mapped[str] = mapped_column(String(80), nullable=False)
     expiry_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
     batch_qty: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # Phase 2 (FR-INV-003, FR-INV-006): Cost / Selling price, Supplier, Quarantine
+    cost_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    selling_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    supplier_id: Mapped[UUID | None] = mapped_column(
+        GUID(), ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True
+    )
+    is_quarantined: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
@@ -202,13 +215,20 @@ class InventoryTransaction(Base):
     qty_delta: Mapped[int] = mapped_column(Integer, nullable=False)
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
+    # Phase 2: Source document link (GOODS_RECEIPT, OTC_SALE, STOCK_TAKE, WRITE_OFF, ...)
+    reference_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    reference_id: Mapped[UUID | None] = mapped_column(GUID(), index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
 
 
 class StockBalance(Base):
-    """ဆေးဝါးတစ်ခုချင်းစီ၏ လက်ရှိ Available Stock Balance ဇယား (Section 6.2)။"""
+    """ဆေးဝါးတစ်ခုချင်းစီ၏ Dispensable (non-expired, non-quarantined) Stock Cache (Section 6.2)။
+
+    Phase 2: `MedicineBatch.batch_qty` သည် Source of Truth ဖြစ်ပြီး ဤဇယားကို
+    `stock_ledger.sync_stock_cache()` မှ Transaction တစ်ခုတည်းအတွင်း ပြန်လည်တွက်ချက်သည်။
+    """
 
     __tablename__ = "stock_balances"
     __table_args__ = (

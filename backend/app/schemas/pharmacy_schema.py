@@ -25,6 +25,10 @@ class MedicineCreateRequest(StrictInputSchema):
     initial_stock_qty: int = Field(default=0, ge=0)
     batch_number: str | None = Field(default=None, max_length=80)
     expiry_date: date | None = None
+    barcode: str | None = Field(default=None, min_length=4, max_length=64)
+    is_otc: bool = False
+    is_controlled: bool = False
+    category: str | None = Field(default=None, max_length=80)
 
     @field_validator("name", "generic_name")
     @classmethod
@@ -42,6 +46,10 @@ class MedicineUpdateRequest(StrictInputSchema):
     unit: str | None = Field(default=None, max_length=40)
     unit_price: Decimal | None = Field(default=None, ge=Decimal("0.00"))
     reorder_level: int | None = Field(default=None, ge=0)
+    barcode: str | None = Field(default=None, min_length=4, max_length=64)
+    is_otc: bool | None = None
+    is_controlled: bool | None = None
+    category: str | None = Field(default=None, max_length=80)
 
 
 class RestockRequest(StrictInputSchema):
@@ -52,6 +60,7 @@ class RestockRequest(StrictInputSchema):
     expiry_date: date
     quantity: int = Field(..., gt=0)
     reason: str = Field(default="Stock restock receipt", min_length=2, max_length=500)
+    cost_price: Decimal | None = Field(default=None, ge=Decimal("0.00"))
 
 
 class StockAdjustRequest(StrictInputSchema):
@@ -113,6 +122,10 @@ class BatchResponse(ResponseSchema):
     expiry_date: date
     batch_qty: int
     is_expired: bool = False
+    is_quarantined: bool = False
+    cost_price: Decimal | None = None
+    selling_price: Decimal | None = None
+    supplier_id: UUID | None = None
 
 
 class MedicineResponse(ResponseSchema):
@@ -124,8 +137,13 @@ class MedicineResponse(ResponseSchema):
     unit: str
     unit_price: Decimal
     stock_qty: int
+    available_qty: int = 0
     reorder_level: int
     low_stock_alert: bool = False
+    barcode: str | None = None
+    is_otc: bool = False
+    is_controlled: bool = False
+    category: str | None = None
     batches: list[BatchResponse] = Field(default_factory=list)
 
 
@@ -167,4 +185,6 @@ class InventoryTransactionResponse(ResponseSchema):
     qty_delta: int
     balance_after: int
     reason: str
+    reference_type: str | None = None
+    reference_id: UUID | None = None
     created_at: datetime

@@ -28,6 +28,7 @@ from app.routes import (
     appointment_routes,
     auth_routes,
     encounter_routes,
+    inventory_routes,
     knowledge_routes,
     patient_routes,
     pharmacy_routes,
@@ -160,6 +161,7 @@ app.include_router(patient_routes.router)
 app.include_router(appointment_routes.router)
 app.include_router(encounter_routes.router)
 app.include_router(pharmacy_routes.router)
+app.include_router(inventory_routes.router)
 app.include_router(telehealth_routes.router)
 app.include_router(knowledge_routes.router)
 app.include_router(ai_routes.router)

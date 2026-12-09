@@ -1,0 +1,3487 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Clinic EMR &amp; Medical Knowledge Hub — Baseline App Demo UI (Before Upgrade)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Exact AppColors from mobile/lib/constants/app_colors.dart */
+      --clinical-primary: #0F766E;
+      --clinical-primary-dark: #134E4A;
+      --clinical-bg: #F0FDFA;
+      --clinical-surface: #FFFFFF;
+      --clinical-border: #99F6E4;
+
+      --knowledge-primary: #1D4ED8;
+      --knowledge-primary-dark: #1E3A8A;
+      --knowledge-bg: #EFF6FF;
+      --knowledge-surface: #FFFFFF;
+      --knowledge-border: #BFDBFE;
+
+      --online-green: #15803D;
+      --online-bg: #DCFCE7;
+      --offline-amber: #B45309;
+      --offline-bg: #FEF3C7;
+      --pending-blue: #0369A1;
+      --pending-bg: #E0F2FE;
+      --danger-red: #B91C1C;
+      --danger-bg: #FEE2E2;
+      --neutral-slate: #334155;
+      --neutral-light: #F8FAFC;
+    }
+
+    body {
+      font-family: 'Pyidaungsu', 'Myanmar Text', 'Noto Sans Myanmar', 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at 10% 0%, #e0f2fe 0%, #f1f5f9 45%, #e2e8f0 100%);
+      color: #0f172a;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Material 3 Card Styles matching AppTheme.clinicalTheme & knowledgeTheme */
+    .m3-clinical-card {
+      background: var(--clinical-surface);
+      border: 1px solid var(--clinical-border);
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .m3-knowledge-card {
+      background: var(--knowledge-surface);
+      border: 1px solid var(--knowledge-border);
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .m3-input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .m3-input:focus {
+      border-color: var(--clinical-primary);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18);
+    }
+
+    .m3-btn-clinical {
+      background: var(--clinical-primary);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: filter 0.15s, transform 0.08s;
+    }
+    .m3-btn-clinical:hover { filter: brightness(0.93); }
+    .m3-btn-clinical:active { transform: scale(0.98); }
+
+    .m3-btn-knowledge {
+      background: var(--knowledge-primary);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: filter 0.15s, transform 0.08s;
+    }
+    .m3-btn-knowledge:hover { filter: brightness(0.93); }
+
+    .m3-btn-outlined {
+      background: transparent;
+      border: 1px solid #94a3b8;
+      color: var(--clinical-primary-dark);
+      border-radius: 9999px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+    .m3-btn-outlined:hover { background: rgba(15, 118, 110, 0.07); }
+
+    .device-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .device-scroll::-webkit-scrollbar-track { background: transparent; }
+    .device-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- TOP SIMULATOR BAR -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 shadow-md">
+    <div class="max-w-[1540px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center font-bold shadow">
+          <i data-lucide="smartphone" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight">
+              Smart Clinic EMR — Baseline Flutter App Demo UI
+            </h1>
+            <span class="mono text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+              BEFORE UPGRADE • CURRENT v1.0+1
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Exact Material 3 replica of <code class="mono text-teal-300">mobile/lib/ui/</code> (10 Screens • 5 RBAC Roles • Bilingual EN/MY • Offline Outbox &amp; Conflict UI)
+          </p>
+        </div>
+      </div>
+
+      <!-- Device & Simulator Quick Toggles -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-xs">
+          <button type="button" id="btnFramePhone" class="px-2.5 py-1 rounded-md font-semibold bg-teal-600 text-white flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span>Mobile (390px)</span>
+          </button>
+          <button type="button" id="btnFrameTablet" class="px-2.5 py-1 rounded-md font-semibold text-slate-300 hover:text-white flex items-center gap-1.5">
+            <i data-lucide="tablet" class="w-3.5 h-3.5"></i>
+            <span>Tablet / Wide (860px)</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="btnSimConnectivity"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 flex items-center gap-1.5 transition"
+        >
+          <span id="simConnDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="simConnText">Connectivity: ONLINE</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnSimConflict"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 flex items-center gap-1.5 transition"
+          title="Inject a version conflict to preview SyncConflictScreen"
+        >
+          <i data-lucide="git-merge" class="w-3.5 h-3.5"></i>
+          <span>Simulate Conflict</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnSim72hLock"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 flex items-center gap-1.5 transition"
+          title="Simulate >72h Offline Session TTL Lock on LoginScreen"
+        >
+          <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+          <span>72h Lock</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE: LEFT ROLE SWITCHER + CENTER LIVE FLUTTER DEVICE + RIGHT BASELINE INSPECTOR -->
+  <main class="flex-1 max-w-[1540px] w-full mx-auto px-3 sm:px-6 py-5">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN (3 COLS): SEEDED RBAC ACCOUNT SWITCHER -->
+      <aside class="xl:col-span-3 space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              1-Click Role Switcher (app/seed.py)
+            </h2>
+            <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">RBAC + PBAC</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">
+            Switch accounts instantaneously to inspect how the current baseline Flutter UI adapts tabs, EMR permissions, and patient scoping:
+          </p>
+          <div id="roleSwitcherList" class="space-y-2"></div>
+        </div>
+
+        <!-- Baseline UI Notes Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span>Dual Domain Visual Separation</span>
+          </h2>
+          <div class="p-2.5 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] text-xs">
+            <div class="font-bold text-[#134E4A] flex items-center justify-between">
+              <span>Clinical EMR Theme</span>
+              <code class="mono text-[10px]">#0F766E</code>
+            </div>
+            <p class="text-slate-600 mt-0.5 text-[11.5px]">
+              Used on Patients, Encounters, Prescriptions, Appointments, Pharmacy &amp; Admin screens.
+            </p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
+            <div class="font-bold text-[#1E3A8A] flex items-center justify-between">
+              <span>Knowledge &amp; AI Theme</span>
+              <code class="mono text-[10px]">#1D4ED8</code>
+            </div>
+            <p class="text-slate-600 mt-0.5 text-[11.5px]">
+              Distinct Blue theme on Knowledge Hub &amp; AI Health Assistant (<code class="mono text-[10px]">FR-KH-021</code>).
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER COLUMN (6 COLS): INTERACTIVE FLUTTER DEVICE FRAME -->
+      <section class="xl:col-span-6 flex flex-col items-center">
+        <div
+          id="deviceFrame"
+          class="w-full max-w-[404px] bg-slate-900 rounded-[36px] p-3 shadow-2xl border-4 border-slate-800 transition-all duration-300"
+        >
+          <!-- Phone Status Bar -->
+          <div class="px-4 pt-1 pb-2 flex items-center justify-between text-[11px] text-slate-300 mono">
+            <span>09:41</span>
+            <div class="w-20 h-4 bg-black rounded-full"></div>
+            <div class="flex items-center gap-1.5">
+              <span id="statusBarNetLabel">LTE</span>
+              <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-emerald-400"></i>
+            </div>
+          </div>
+
+          <!-- FLUTTER SCAFFOLD VIEWPORT -->
+          <div
+            id="flutterViewport"
+            class="relative w-full h-[730px] rounded-[24px] overflow-hidden flex flex-col bg-[#F0FDFA] text-slate-900"
+          >
+            <!-- Scaffold AppBar -->
+            <div id="flutterAppBar" class="bg-[#134E4A] text-white px-3 py-2.5 flex items-center justify-between gap-2 shrink-0 shadow-sm">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Persistent SyncStatusBar (when authenticated & on main shell) -->
+            <div id="flutterSyncBarContainer" class="shrink-0"></div>
+
+            <!-- Scaffold Body -->
+            <div id="flutterBody" class="flex-1 overflow-y-auto device-scroll relative">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Scaffold Bottom NavigationBar -->
+            <div id="flutterBottomNav" class="shrink-0 bg-white border-t border-slate-200"></div>
+
+            <!-- Navigation Drawer Overlay -->
+            <div id="flutterDrawerBackdrop" class="hidden absolute inset-0 bg-black/45 z-30 flex">
+              <div id="flutterDrawerPanel" class="w-[285px] max-w-[82%] h-full bg-white shadow-2xl flex flex-col"></div>
+              <div id="flutterDrawerDismiss" class="flex-1 h-full"></div>
+            </div>
+
+            <!-- Modal Dialog / BottomSheet Overlay inside Flutter Viewport -->
+            <div id="flutterModalBackdrop" class="hidden absolute inset-0 bg-black/50 z-40 flex items-center justify-center p-3">
+              <div id="flutterModalCard" class="bg-white rounded-2xl shadow-2xl w-full max-h-[90%] flex flex-col overflow-hidden"></div>
+            </div>
+
+            <!-- Material SnackBar -->
+            <div
+              id="flutterSnackBar"
+              class="hidden absolute bottom-20 left-3 right-3 z-50 bg-slate-900 text-white text-xs px-3.5 py-2.5 rounded-xl shadow-lg flex items-center justify-between gap-2"
+            >
+              <span id="flutterSnackText"></span>
+              <button type="button" onclick="hideSnack()" class="text-teal-300 font-bold text-[11px]">OK</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (3 COLS): LIVE BASELINE SOURCE & LOCAL DB STATE INSPECTOR -->
+      <aside class="xl:col-span-3 space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              Active Screen &amp; RBAC State
+            </h2>
+            <span id="inspScreenBadge" class="mono text-[10px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+              SCREEN
+            </span>
+          </div>
+          <div id="inspScreenDetails" class="text-xs space-y-2"></div>
+        </div>
+
+        <!-- Live Local SQLite / Outbox Inspector -->
+        <div class="bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 shadow-md p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Local SQLCipher &amp; Outbox</span>
+            </h2>
+            <span id="inspDbMode" class="mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+              ONLINE
+            </span>
+          </div>
+          <div id="inspOutboxSummary" class="text-xs space-y-2"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // EXACT BILINGUAL STRINGS FROM mobile/lib/constants/app_strings.dart
+    // =========================================================================
+    const APP_STRINGS = {
+      my: {
+        app_title: 'Smart Clinic EMR နှင့် ကျန်းမာရေးဗဟုသုတစင်တာ',
+        login: 'အကောင့်ဝင်ရန်',
+        register_patient: 'လူနာအသစ် မှတ်ပုံတင်ရန်',
+        logout: 'ထွက်ရန်',
+        logout_confirm: 'ထွက်မည်ဆိုပါက Local Clinical Cache ကို ရှင်းလင်းပါမည်။ သေချာပါသလား?',
+        email: 'အီးမေးလ် (Email)',
+        password: 'စကားဝှက် (Password)',
+        full_name: 'အမည်အပြည့်အစုံ',
+        phone: 'ဖုန်းနံပါတ်',
+        online: 'အွန်လိုင်း ချိတ်ဆက်ထားသည်',
+        offline: 'အင်တာနက်မဲ့ (Offline Mode)',
+        pending_sync: 'Sync စောင့်ဆိုင်းနေသည်',
+        synced: 'Sync ပြီးစီးသည်',
+        online_synced_compact: 'အွန်လိုင်း · Sync ပြီး',
+        sync_failed: 'Sync မအောင်မြင်ပါ',
+        sync_conflict: 'ဒေတာကွဲလွဲမှု (Conflict) ရှိသည်',
+        sync_now: 'ယခု Sync လုပ်ရန်',
+        offline_session_locked: 'Offline 72 နာရီ ကျော်လွန်သွားပါသဖြင့် အွန်လိုင်းဖြင့် ပြန်လည် Login ဝင်ပါ။',
+        patients: 'လူနာများ',
+        appointments: 'ရက်ချိန်းနှင့် တန်းစီစနစ်',
+        encounters: 'ဆေးကုသမှုမှတ်တမ်း (EMR)',
+        prescriptions: 'ဆေးညွှန်းများ',
+        pharmacy: 'ဆေးဆိုင်နှင့် လက်ကျန်',
+        telehealth: 'အဝေးရောက်ကုသမှု (Tele-Health)',
+        knowledge_hub: 'ကျန်းမာရေးပညာပေးစာကြည့်တိုက်',
+        ai_assistant: 'AI ကျန်းမာရေးအကူအညီ',
+        admin_panel: 'စီမံခန့်ခွဲမှု (Admin)',
+        nav_admin: 'စီမံ',
+        nav_patients: 'လူနာ',
+        nav_my_records: 'မှတ်တမ်း',
+        nav_appointments: 'ရက်ချိန်း',
+        nav_pharmacy: 'ဆေးဆိုင်',
+        nav_knowledge: 'ဗဟုသုတ',
+        nav_ai: 'AI အကူ',
+        nav_more: 'အခြား',
+        allergy_banner_title: 'ဓာတ်မတည့်မှု သတိပေးချက် (Allergy Alert)',
+        allergy_disclaimer: 'Allergy သတိပေးချက်များသည် အထောက်အကူပြုသတိပေးချက်သာဖြစ်ပြီး ဆရာဝန်၏ ဆုံးဖြတ်မှုကို အစားမထိုးပါ။',
+        derived_bmi_label: 'Derived/Calculated BMI',
+        telehealth_connectivity_notice: 'Tele-Health ဗီဒီယိုဆွေးနွေးမှုအတွက် တည်ငြိမ်သော အင်တာနက်ချိတ်ဆက်မှု လိုအပ်ပါသည်။',
+        telehealth_emergency_notice: 'အရေးပေါ်အခြေအနေဖြစ်ပါက Tele-Health ကို မသုံးဘဲ နီးစပ်ရာ ဆေးရုံ/ဆေးခန်းသို့ ချက်ချင်းသွားရောက်ပါ (EMS: 192)။',
+        ai_offline_fallback: 'အင်တာနက်မရှိသဖြင့် AI Assistant ကို အသုံးမပြုနိုင်ပါ။ Offline Knowledge Hub တွင် ရှာဖွေဖတ်ရှုနိုင်ပါသည်။',
+        ai_disclaimer: 'ပညာပေးသက်သက်သာဖြစ်ပြီး ရောဂါအမည်တပ်ခြင်း သို့မဟုတ် ဆေးပညာအကြံဉာဏ်အစားထိုးခြင်း မဟုတ်ပါ။',
+        knowledge_offline_badge: 'Offline သိမ်းဆည်းပြီး',
+        search_hint: 'ရောဂါ၊ လက္ခဏာ သို့မဟုတ် ဆောင်းပါး ရှာဖွေရန်...',
+        keep_local: 'Local ဒေတာကို ထိန်းသိမ်းမည်',
+        accept_server: 'Server ဒေတာကို လက်ခံမည်',
+        cancel: 'ပယ်ဖျက်မည်',
+        confirm: 'အတည်ပြုမည်',
+        save: 'သိမ်းဆည်းမည်',
+        duplicate_warning: 'တူညီနိုင်သော လူနာမှတ်တမ်း တွေ့ရှိပါသည် — Auto-merge မပြုလုပ်ပါ။',
+      },
+      en: {
+        app_title: 'Smart Clinic EMR & Medical Knowledge Hub',
+        login: 'Sign In',
+        register_patient: 'Patient Registration',
+        logout: 'Sign Out',
+        logout_confirm: 'Signing out will clear local clinical cache. Continue?',
+        email: 'Email',
+        password: 'Password',
+        full_name: 'Full Name',
+        phone: 'Phone Number',
+        online: 'Online Connected',
+        offline: 'Offline Mode',
+        pending_sync: 'Pending Sync',
+        synced: 'Synced',
+        online_synced_compact: 'Online · Synced',
+        sync_failed: 'Sync Failed',
+        sync_conflict: 'Sync Conflict',
+        sync_now: 'Sync Now',
+        offline_session_locked: 'Offline session exceeded 72 hours. Please reconnect and sign in again.',
+        patients: 'Patients',
+        appointments: 'Appointments & Queue',
+        encounters: 'Clinical Encounters (EMR)',
+        prescriptions: 'Prescriptions',
+        pharmacy: 'Pharmacy & Inventory',
+        telehealth: 'Tele-Health',
+        knowledge_hub: 'Medical Knowledge Hub',
+        ai_assistant: 'AI Health Assistant',
+        admin_panel: 'Administration',
+        nav_admin: 'Admin',
+        nav_patients: 'Patients',
+        nav_my_records: 'Records',
+        nav_appointments: 'Appts',
+        nav_pharmacy: 'Pharmacy',
+        nav_knowledge: 'Library',
+        nav_ai: 'AI Help',
+        nav_more: 'More',
+        allergy_banner_title: 'Allergy Alert',
+        allergy_disclaimer: 'Allergy alerts are decision-support warnings only and do not guarantee prescription safety.',
+        derived_bmi_label: 'Derived/Calculated BMI',
+        telehealth_connectivity_notice: 'Stable internet connectivity is required for Tele-Health video consultations.',
+        telehealth_emergency_notice: 'For emergencies, do not use Tele-Health. Go immediately to the nearest hospital/ER (EMS: 192).',
+        ai_offline_fallback: 'AI Assistant is unavailable offline. Use Offline Knowledge Hub search instead.',
+        ai_disclaimer: 'Educational only. Not a medical diagnosis or substitute for clinician advice.',
+        knowledge_offline_badge: 'Cached Offline',
+        search_hint: 'Search diseases, symptoms, or articles...',
+        keep_local: 'Keep Local (Re-submit)',
+        accept_server: 'Accept Server Version',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        save: 'Save',
+        duplicate_warning: 'Potential duplicate patient detected — no silent auto-merge performed.',
+      },
+    };
+
+    function t(key) {
+      return (APP_STRINGS[appState.lang] && APP_STRINGS[appState.lang][key]) || APP_STRINGS.en[key] || key;
+    }
+
+    // =========================================================================
+    // SEEDED DATA MATCHING backend/app/seed.py & knowledge_controller.py
+    // =========================================================================
+    const SEEDED_USERS = [
+      {
+        id: 'u-doc-01',
+        email: 'doctor@clinic.mm',
+        fullName: 'Dr. Kyaw Zin',
+        roles: ['DOCTOR'],
+        permissions: ['CONTENT_AUTHOR', 'CONTENT_REVIEW'],
+        isActive: true,
+        desc: 'Full Clinical EMR, Vitals, Diagnosis, Amendments, Prescribing, Dispensing & Content Review',
+      },
+      {
+        id: 'u-adm-01',
+        email: 'admin@clinic.mm',
+        fullName: 'Clinic Administrator',
+        roles: ['ADMIN'],
+        permissions: ['CONTENT_PUBLISH'],
+        isActive: true,
+        desc: '6-Tab Admin Shell (4+More on Mobile), Users/RBAC, Medicine Catalog/Restock, Audit Logs & Publish/Withdraw',
+      },
+      {
+        id: 'u-nur-01',
+        email: 'nurse@clinic.mm',
+        fullName: 'Nurse Su Su',
+        roles: ['NURSE'],
+        permissions: [],
+        isActive: true,
+        desc: 'Triage Vitals (Derived BMI), NURSING_TRIAGE Notes, Queue & ACID Dispensing (No Diagnosis/Prescribe)',
+      },
+      {
+        id: 'u-rec-01',
+        email: 'reception@clinic.mm',
+        fullName: 'Ma Mya Mya',
+        roles: ['RECEPTIONIST'],
+        permissions: [],
+        isActive: true,
+        desc: 'Patient Registration & Waiting Queue Only (Blocked from Clinical EMR & Tele-Health Video Links)',
+      },
+      {
+        id: 'u-pat-01',
+        email: 'patient@clinic.mm',
+        fullName: 'U Kyaw Moe',
+        roles: ['PATIENT'],
+        permissions: [],
+        isActive: true,
+        desc: 'Self-Scoped My Records Portal (SC-DEMO-0001), Appointments, Offline Knowledge Hub & Safety-Gated AI Chat',
+      },
+    ];
+
+    const CATEGORIES = [
+      { id: 'c1', slug: 'diseases-conditions', name_en: 'Diseases & Conditions', name_my: 'အဖြစ်များသော ရောဂါများ' },
+      { id: 'c2', slug: 'symptoms-warning-signs', name_en: 'Symptoms & Warning Signs', name_my: 'ရောဂါလက္ခဏာနှင့် သတိပေးချက်' },
+      { id: 'c3', slug: 'medicine-education', name_en: 'Medicine Education', name_my: 'ဆေးဝါးဆိုင်ရာ ဗဟုသုတ' },
+      { id: 'c4', slug: 'first-aid-emergency', name_en: 'First Aid & Emergency', name_my: 'ရှေးဦးသူနာပြုနှင့် အရေးပေါ်' },
+      { id: 'c5', slug: 'nutrition-lifestyle', name_en: 'Nutrition & Lifestyle', name_my: 'အာဟာရနှင့် နေထိုင်မှု' },
+      { id: 'c6', slug: 'preventive-healthcare', name_en: 'Preventive Healthcare', name_my: 'ကာကွယ်ရေး ကျန်းမာရေး' },
+      { id: 'c7', slug: 'maternal-child-health', name_en: 'Maternal & Child Health', name_my: 'မိခင်နှင့် ကလေးကျန်းမာရေး' },
+      { id: 'c8', slug: 'mental-health-wellbeing', name_en: 'Mental Health', name_my: 'စိတ်ကျန်းမာရေး ပညာပေး' },
+    ];
+
+    // =========================================================================
+    // LIVE IN-MEMORY FLUTTER APP STATE
+    // =========================================================================
+    const appState = {
+      lang: 'my',
+      isWideFrame: false, // false = 390px compact phone, true = 860px tablet
+      isOnline: true,
+      offlineSessionExpired: false,
+      isRegisterMode: false,
+      currentUser: SEEDED_USERS[0], // Starts logged in as Dr. Kyaw Zin
+      selectedTabIndex: 0,
+      pushedScreen: null, // null | { type: 'encounter', patientId } | { type: 'conflict' }
+      patientSearchQuery: '',
+      duplicateWarning: null,
+      queueOnly: false,
+      lowStockOnly: false,
+      selectedCategorySlug: null,
+      knowledgeSearchQuery: '',
+      syncedCount: 4,
+      outbox: [],
+      users: JSON.parse(JSON.stringify(SEEDED_USERS)),
+      settings: [
+        { setting_key: 'default_appointment_duration_minutes', setting_value: '15' },
+        { setting_key: 'offline_session_max_hours', setting_value: '72' },
+        { setting_key: 'clinic_emergency_numbers', setting_value: '192 (EMS), Nearest Public Hospital ER' },
+      ],
+      duplicates: [
+        {
+          id: 'dup-1',
+          primary_name: 'Daw Aye Mya',
+          duplicate_name: 'Aye Mya (Walk-in)',
+          dob: '1985-07-19',
+          reason: 'Matched normalized_phone (09445566778) + DOB',
+        },
+      ],
+      auditLogs: [
+        { action: 'LOGIN_SUCCESS', entity_type: 'USER', created_at: '2026-12-08 09:15:02 UTC' },
+        { action: 'VITALS_RECORDED', entity_type: 'CLINICAL_ENCOUNTER', created_at: '2026-12-08 09:22:18 UTC' },
+        { action: 'PRESCRIPTION_AUTHORIZED', entity_type: 'PRESCRIPTION', created_at: '2026-12-08 09:26:41 UTC' },
+        { action: 'KNOWLEDGE_PUBLISHED', entity_type: 'KNOWLEDGE_VERSION', created_at: '2026-12-08 08:00:00 UTC' },
+      ],
+      patients: [
+        {
+          id: 'pat-01',
+          userId: 'u-pat-01',
+          clinicPatientNo: 'SC-DEMO-0001',
+          fullName: 'U Kyaw Moe',
+          dob: '1992-03-15',
+          gender: 'MALE',
+          phone: '09777000111',
+          address: 'Yangon',
+          bloodType: 'B+',
+          version: 1,
+          syncStatus: 'SYNCED',
+          allergies: [{ allergenName: 'Sulfa drugs', severity: 'MODERATE' }],
+        },
+        {
+          id: 'pat-02',
+          userId: null,
+          clinicPatientNo: 'SC-2026-0042',
+          fullName: 'Daw Hla Hla Win',
+          dob: '1978-11-04',
+          gender: 'FEMALE',
+          phone: '095123456',
+          address: 'Bahan, Yangon',
+          bloodType: 'O+',
+          version: 2,
+          syncStatus: 'SYNCED',
+          allergies: [{ allergenName: 'Penicillin', severity: 'SEVERE' }],
+        },
+        {
+          id: 'pat-03',
+          userId: null,
+          clinicPatientNo: 'SC-2026-0058',
+          fullName: 'Ko Aung Thu',
+          dob: '1998-06-22',
+          gender: 'MALE',
+          phone: '09976543210',
+          address: 'Insein, Yangon',
+          bloodType: 'A+',
+          version: 1,
+          syncStatus: 'SYNCED',
+          allergies: [],
+        },
+      ],
+      encounters: [
+        {
+          id: 'enc-101',
+          patientId: 'pat-01',
+          doctorId: 'u-doc-01',
+          chiefComplaint: 'သွေးပေါင်ချိန် ပြန်လည်စစ်ဆေးရန်နှင့် ခေါင်းမူးခြင်း (Hypertension follow-up)',
+          status: 'FINALIZED',
+          version: 2,
+          syncStatus: 'SYNCED',
+          vitals: [
+            { bpSystolic: 144, bpDiastolic: 92, heartRate: 78, temperatureC: 36.8, spo2Pct: 98, weightKg: 72, heightCm: 168, derivedBmi: 25.51 },
+          ],
+          notes: [
+            { note_type: 'NURSING_TRIAGE', content: 'လူနာ မနက်ပိုင်း ခေါင်းအနည်းငယ်မူးသည်၊ အနားယူပြီး သွေးပေါင်တိုင်းထားသည်။' },
+            { note_type: 'CLINICAL_SOAP', content: 'Stage 1 Hypertension; advised low-sodium diet and daily BP diary.' },
+          ],
+          diagnoses: [{ icd10_code: 'I10', description: 'Essential (primary) hypertension' }],
+          treatmentPlans: [{ plan_text: 'အငန်လျှော့စားရန်၊ ရေမှန်မှန်သောက်ရန်နှင့် ၂ ပတ်ကြာလျှင် ပြန်လည်ပြသရန်။' }],
+          amendments: [],
+        },
+        {
+          id: 'enc-102',
+          patientId: 'pat-02',
+          doctorId: 'u-doc-01',
+          chiefComplaint: 'လည်ချောင်းနာပြီး ကိုယ်ပူဖျားခြင်း ၂ ရက်ခန့်ရှိ (Acute pharyngitis)',
+          status: 'DRAFT',
+          version: 1,
+          syncStatus: 'SYNCED',
+          vitals: [
+            { bpSystolic: 122, bpDiastolic: 78, heartRate: 88, temperatureC: 38.2, spo2Pct: 99, weightKg: 58, heightCm: 158, derivedBmi: 23.23 },
+          ],
+          notes: [
+            { note_type: 'NURSING_TRIAGE', content: 'Penicillin Severe Allergy ရှိကြောင်း အတည်ပြုမှတ်သားထားပါသည်။' },
+          ],
+          diagnoses: [],
+          treatmentPlans: [],
+          amendments: [],
+        },
+      ],
+      prescriptions: [
+        {
+          id: 'rx-9001abcd',
+          patientId: 'pat-01',
+          encounterId: 'enc-101',
+          status: 'DISPENSED',
+          allergyWarnings: [],
+          items: [
+            { medicineId: 'med-1', medicineName: 'Paracetamol (500mg)', dosageInstructions: '1 tab after meal PRN', frequency: 'TID', durationDays: 3, quantity: 10 },
+          ],
+        },
+        {
+          id: 'rx-9002ef12',
+          patientId: 'pat-02',
+          encounterId: 'enc-102',
+          status: 'AUTHORIZED',
+          allergyWarnings: [],
+          items: [
+            { medicineId: 'med-1', medicineName: 'Paracetamol (500mg)', dosageInstructions: '1 tab every 8 hours', frequency: 'TID', durationDays: 5, quantity: 15 },
+          ],
+        },
+      ],
+      appointments: [
+        {
+          id: 'apt-01',
+          patientId: 'pat-02',
+          patientName: 'Daw Hla Hla Win',
+          doctorId: 'u-doc-01',
+          visitType: 'CLINIC',
+          status: 'CHECKED_IN',
+          queueNumber: 1,
+          scheduledAt: '2026-12-08 10:00',
+          reasonForVisit: 'ဖျားနာနှင့် လည်ချောင်းနာ စမ်းသပ်ရန်',
+        },
+        {
+          id: 'apt-02',
+          patientId: 'pat-01',
+          patientName: 'U Kyaw Moe',
+          doctorId: 'u-doc-01',
+          visitType: 'TELEHEALTH',
+          status: 'BOOKED',
+          queueNumber: 2,
+          scheduledAt: '2026-12-08 11:30',
+          reasonForVisit: 'သွေးပေါင်ချိန် မှတ်တမ်း Tele-Health ဆွေးနွေးရန်',
+        },
+      ],
+      medicines: [
+        {
+          id: 'med-1',
+          name: 'Paracetamol',
+          genericName: 'Acetaminophen',
+          strength: '500mg',
+          formulation: 'Tablet',
+          unit: 'tablet',
+          unitPrice: '150.00',
+          stockQty: 200,
+          reorderLevel: 30,
+          batches: [{ id: 'b-1', batchNumber: 'PCM-2028-01', batchQty: 200, expiryDate: '2028-12-31', isExpired: false }],
+        },
+        {
+          id: 'med-2',
+          name: 'Amoxicillin',
+          genericName: 'Amoxicillin',
+          strength: '500mg',
+          formulation: 'Capsule',
+          unit: 'capsule',
+          unitPrice: '350.00',
+          stockQty: 120,
+          reorderLevel: 20,
+          batches: [{ id: 'b-2', batchNumber: 'AMX-2028-01', batchQty: 120, expiryDate: '2028-12-31', isExpired: false }],
+        },
+        {
+          id: 'med-3',
+          name: 'Cotrimoxazole',
+          genericName: 'Sulfamethoxazole + Trimethoprim',
+          strength: '480mg',
+          formulation: 'Tablet',
+          unit: 'tablet',
+          unitPrice: '280.00',
+          stockQty: 12,
+          reorderLevel: 25,
+          batches: [
+            { id: 'b-3a', batchNumber: 'SUL-2025-EXP', batchQty: 4, expiryDate: '2025-11-30', isExpired: true },
+            { id: 'b-3b', batchNumber: 'SUL-2027-02', batchQty: 8, expiryDate: '2027-08-31', isExpired: false },
+          ],
+        },
+      ],
+      packs: [
+        { id: 'pk-my', name: 'Primary Care Essential Pack', languageCode: 'my', versionTag: '1.0.0', sizeBytes: 48640 },
+        { id: 'pk-en', name: 'Primary Care Essential Pack', languageCode: 'en', versionTag: '1.0.0', sizeBytes: 41200 },
+      ],
+      articles: [
+        {
+          articleId: 'art-htn',
+          versionId: 'ver-htn-my',
+          categorySlug: 'diseases-conditions',
+          languageCode: 'my',
+          versionNumber: 1,
+          title: 'သွေးတိုးရောဂါ (Hypertension) အကြောင်း သိကောင်းစရာ',
+          summary: 'သွေးပေါင်ချိန်မြင့်တက်ခြင်း၏ လက္ခဏာများ၊ အငန်လျှော့စားခြင်းနှင့် ပုံမှန်စစ်ဆေးရန် လမ်းညွှန်ချက်။',
+          organization: 'World Health Organization (WHO)',
+          licenseCode: 'CC-BY-3.0-IGO',
+          isCachedOffline: true,
+          isBookmarked: true,
+          bodyJson: {
+            overview: 'သွေးတိုးရောဂါသည် သွေးကြောနံရံများပေါ်သို့ သက်ရောက်သော သွေးဖိအား ပုံမှန်ထက် မြင့်မားနေသော နာတာရှည်အခြေအနေ ဖြစ်ပါသည်။',
+            self_care: ['အစားအစာတွင် ဆားနှင့် အငန်ဓာတ် လျှော့စားပါ။', 'နေ့စဉ် မိနစ် ၃၀ ခန့် ကိုယ်လက်လှုပ်ရှားမှု ပြုလုပ်ပါ။', 'ဆရာဝန်ညွှန်ကြားထားသော သွေးကျဆေးကို မိမိသဘောဖြင့် မဖြတ်ပါနှင့်။'],
+            when_to_seek_help: 'ရင်ဘတ်အောင့်ခြင်း၊ အသက်ရှူကျပ်ခြင်း၊ မျက်နှာရွဲ့ခြင်း သို့မဟုတ် ပြင်းထန်စွာ ခေါင်းကိုက်ခြင်း ဖြစ်ပေါ်ပါက အရေးပေါ်ဌာန (192) သို့ ချက်ချင်းသွားပါ။',
+          },
+        },
+        {
+          articleId: 'art-ors',
+          versionId: 'ver-ors-my',
+          categorySlug: 'first-aid-emergency',
+          languageCode: 'my',
+          versionNumber: 1,
+          title: 'ဝမ်းလျှောခြင်းနှင့် ဓာတ်ဆားရည် (ORS) စနစ်တကျ တိုက်ကျွေးနည်း',
+          summary: 'ရေဓာတ်ခန်းခြောက်မှု ကာကွယ်ရန် ဓာတ်ဆားရည် ဖျော်စပ်သောက်သုံးနည်းနှင့် အန္တရာယ်လက္ခဏာများ။',
+          organization: 'Myanmar Ministry of Health / UNICEF',
+          licenseCode: 'CC-BY-4.0',
+          isCachedOffline: false,
+          isBookmarked: false,
+          bodyJson: {
+            overview: 'ဝမ်းလျှောချိန်တွင် ခန္ဓာကိုယ်မှ ဆုံးရှုံးသွားသော ရေနှင့် ဓာတ်ဆားများကို ပြန်လည်ဖြည့်တင်းရန် ORS ဓာတ်ဆားရည်သည် အရေးအကြီးဆုံး ဖြစ်ပါသည်။',
+            self_care: ['သန့်ရှင်းသော ရေကျက်အေး ၁ လီတာတွင် ဓာတ်ဆားထုပ် ၁ ထုပ် အတိအကျ ဖျော်ပါ။', 'ဖျော်ပြီး ၂၄ နာရီကျော်လျှင် အသစ်ပြန်ဖျော်ပါ။'],
+            when_to_seek_help: 'ဝမ်းထဲသွေးပါခြင်း၊ မှိန်းလွန်းခြင်း သို့မဟုတ် အရည်လုံးဝ မဝင်ပါက ဆေးရုံ/ဆေးခန်းသို့ ချက်ချင်းပြသပါ။',
+          },
+        },
+        {
+          articleId: 'art-abx',
+          versionId: 'ver-abx-my',
+          categorySlug: 'medicine-education',
+          languageCode: 'my',
+          versionNumber: 1,
+          title: 'ပဋိဇီဝပိုးသတ်ဆေး (Antibiotics) များကို စနစ်တကျ သောက်သုံးခြင်း',
+          summary: 'ဆေးယဉ်ပါးမှု (AMR) ကာကွယ်ရေးနှင့် ဆရာဝန်ညွှန်ကြားချက်မပါဘဲ ပိုးသတ်ဆေး မသောက်သင့်သည့် အကြောင်းရင်း။',
+          organization: 'WHO / MedlinePlus',
+          licenseCode: 'CC-BY-4.0',
+          isCachedOffline: true,
+          isBookmarked: false,
+          bodyJson: {
+            overview: 'ပဋိဇီဝပိုးသတ်ဆေးများသည် ဘက်တီးရီးယားပိုးကြောင့်ဖြစ်သော ရောဂါများကိုသာ ကုသနိုင်ပြီး သာမန်အအေးမိ တုပ်ကွေး (Virus) များကို မပျောက်ကင်းစေပါ။',
+            when_to_seek_help: 'ဆေးသောက်ပြီး အရေပြားအနီကွက်ထခြင်း၊ နှုတ်ခမ်း/လည်ချောင်း ရောင်ရမ်းခြင်း (Allergy) ဖြစ်ပါက ဆေးရပ်ပြီး ဆေးရုံသို့ ချက်ချင်းသွားပါ။',
+          },
+        },
+        {
+          articleId: 'art-htn',
+          versionId: 'ver-htn-en',
+          categorySlug: 'diseases-conditions',
+          languageCode: 'en',
+          versionNumber: 1,
+          title: 'Understanding Hypertension (High Blood Pressure)',
+          summary: 'Key facts on blood pressure monitoring, low-sodium nutrition, and warning signs.',
+          organization: 'World Health Organization (WHO)',
+          licenseCode: 'CC-BY-3.0-IGO',
+          isCachedOffline: true,
+          isBookmarked: true,
+          bodyJson: {
+            overview: 'Hypertension occurs when the force of blood pushing against artery walls remains consistently too high.',
+            self_care: ['Reduce daily salt intake.', 'Engage in 30 minutes of moderate physical activity.', 'Never stop prescribed antihypertensives without consulting a doctor.'],
+            when_to_seek_help: 'Seek emergency care (192) immediately if experiencing chest pain, shortness of breath, or stroke signs.',
+          },
+        },
+        {
+          articleId: 'art-abx',
+          versionId: 'ver-abx-en',
+          categorySlug: 'medicine-education',
+          languageCode: 'en',
+          versionNumber: 1,
+          title: 'Safe Use of Antibiotics & Preventing Resistance',
+          summary: 'Why antibiotics do not treat viral colds and how to recognize drug allergy reactions.',
+          organization: 'WHO / MedlinePlus',
+          licenseCode: 'CC-BY-4.0',
+          isCachedOffline: false,
+          isBookmarked: false,
+          bodyJson: {
+            overview: 'Antibiotics treat bacterial infections only and must be authorized by a qualified doctor.',
+            when_to_seek_help: 'Seek urgent care immediately if rash, hives, or throat swelling occurs after taking medicine.',
+          },
+        },
+      ],
+      aiMessages: [
+        {
+          id: 'ai-welcome',
+          role: 'assistant',
+          content:
+            'မင်္ဂလာပါ။ စိစစ်အတည်ပြုပြီး ဆေးခန်းပညာပေးဆောင်းပါးများအပေါ် အခြေခံ၍ အထွေထွေကျန်းမာရေးဗဟုသုတ မေးခွန်းများကို ဖြေကြားပေးပါသည်။ (လူနာ EMR မှတ်တမ်းများနှင့် လုံးဝ သီးခြားခွဲထုတ်ထားပါသည်။)',
+          abstained: false,
+          emergencyAlert: null,
+          citations: [
+            { title: 'သွေးတိုးရောဂါ (Hypertension) အကြောင်း သိကောင်းစရာ', sourceOrganization: 'World Health Organization (WHO)' },
+          ],
+          disclaimer:
+            'ပညာပေးသတိပေးချက် - ဤ AI အဖြေသည် အထွေထွေကျန်းမာရေးဗဟုသုတသာ ဖြစ်ပြီး ရောဂါအမည်တပ်ခြင်း သို့မဟုတ် ဆရာဝန်ကုသမှုကို အစားထိုးခြင်း မဟုတ်ပါ။',
+        },
+      ],
+      aiOfflineFallbackTriggered: false,
+    };
+
+    // =========================================================================
+    // ROLE HELPERS MATCHING UserModel & RoleDashboardScreen
+    // =========================================================================
+    function hasRole(user, ...roles) {
+      return Boolean(user && roles.some((r) => user.roles.includes(r)));
+    }
+    function hasPerm(user, ...perms) {
+      return Boolean(user && perms.some((p) => (user.permissions || []).includes(p)));
+    }
+    function isStaff(user) {
+      return hasRole(user, 'ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST');
+    }
+
+    function getDestinationsForUser(user) {
+      if (!user) return [];
+      const items = [];
+      if (hasRole(user, 'ADMIN')) {
+        items.push({ id: 'admin', title: t('admin_panel'), navLabel: t('nav_admin'), icon: 'shield-check', file: 'lib/ui/screens/admin_screen.dart', theme: 'clinical' });
+      }
+      if (isStaff(user)) {
+        items.push({ id: 'patients', title: t('patients'), navLabel: t('nav_patients'), icon: 'users', file: 'lib/ui/screens/patients_screen.dart', theme: 'clinical' });
+      } else {
+        items.push({
+          id: 'patients',
+          title: appState.lang === 'my' ? 'ကိုယ်ပိုင်မှတ်တမ်း' : 'My Records',
+          navLabel: t('nav_my_records'),
+          icon: 'folder-heart',
+          file: 'lib/ui/screens/patients_screen.dart',
+          theme: 'clinical',
+        });
+      }
+      items.push({ id: 'appointments', title: t('appointments'), navLabel: t('nav_appointments'), icon: 'calendar', file: 'lib/ui/screens/appointments_screen.dart', theme: 'clinical' });
+      if (isStaff(user)) {
+        items.push({ id: 'pharmacy', title: t('pharmacy'), navLabel: t('nav_pharmacy'), icon: 'pill', file: 'lib/ui/screens/pharmacy_screen.dart', theme: 'clinical' });
+      }
+      items.push({ id: 'knowledge_hub', title: t('knowledge_hub'), navLabel: t('nav_knowledge'), icon: 'book-open', file: 'lib/ui/screens/knowledge_hub_screen.dart', theme: 'knowledge' });
+      items.push({ id: 'ai_assistant', title: t('ai_assistant'), navLabel: t('nav_ai'), icon: 'bot', file: 'lib/ui/screens/ai_assistant_screen.dart', theme: 'knowledge' });
+      return items;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let snackTimer = null;
+    function showSnack(msg) {
+      const bar = document.getElementById('flutterSnackBar');
+      document.getElementById('flutterSnackText').textContent = msg;
+      bar.classList.remove('hidden');
+      clearTimeout(snackTimer);
+      snackTimer = setTimeout(hideSnack, 3400);
+    }
+    function hideSnack() {
+      document.getElementById('flutterSnackBar').classList.add('hidden');
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('flutterModalBackdrop');
+      const card = document.getElementById('flutterModalCard');
+      card.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    }
+    function closeModal() {
+      document.getElementById('flutterModalBackdrop').classList.add('hidden');
+      document.getElementById('flutterModalCard').innerHTML = '';
+    }
+
+    function addOutboxEvent(entityType, entityId, payloadObj, status = 'PENDING', conflictSnap = null) {
+      appState.outbox.unshift({
+        id: 'ob-' + Math.random().toString(36).slice(2, 8),
+        entityType,
+        entityId,
+        baseVersion: 1,
+        status,
+        payloadJson: JSON.stringify(payloadObj, null, 2),
+        conflictServerSnapshot: conflictSnap,
+      });
+    }
+
+    // =========================================================================
+    // REUSABLE FLUTTER WIDGETS (AllergyBanner, EmergencyBanner, CitationCard, SyncStatusBar)
+    // =========================================================================
+    function renderAllergyBanner(allergyNames) {
+      if (!allergyNames || allergyNames.length === 0) return '';
+      return `
+        <div class="mb-3 p-3 rounded-[10px] bg-[#FEE2E2] border-[1.5px] border-[#B91C1C] flex items-start gap-2.5">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5"></i>
+          <div class="text-xs">
+            <div class="font-bold text-[#B91C1C]">${escapeHtml(t('allergy_banner_title'))}: ${escapeHtml(allergyNames.join(', '))}</div>
+            <div class="text-[#334155] mt-1 text-[11.5px]">${escapeHtml(t('allergy_disclaimer'))}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEmergencyBanner(title, message) {
+      return `
+        <div class="mb-2.5 p-3 rounded-[10px] bg-[#FEE2E2] border-[1.5px] border-[#B91C1C] flex items-start gap-2.5">
+          <i data-lucide="siren" class="w-5 h-5 text-[#B91C1C] shrink-0 mt-0.5"></i>
+          <div class="text-xs">
+            <div class="font-bold text-[#B91C1C]">${escapeHtml(title)}</div>
+            <div class="text-[#334155] mt-1">${escapeHtml(message)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSyncStatusBar() {
+      if (!appState.currentUser) return '';
+      const pendingCount = appState.outbox.filter((e) => e.status === 'PENDING').length;
+      const conflictCount = appState.outbox.filter((e) => e.status === 'CONFLICT').length;
+      const failedCount = appState.outbox.filter((e) => e.status === 'FAILED_PERMANENT').length;
+
+      const isHealthyIdle = appState.isOnline && pendingCount === 0 && conflictCount === 0 && failedCount === 0;
+
+      if (isHealthyIdle) {
+        return `
+          <div class="w-full px-3 py-1.5 bg-[#DCFCE7] border-b border-[#15803D]/25 flex items-center justify-between text-xs text-[#15803D]">
+            <div class="flex items-center gap-1.5 font-semibold truncate">
+              <i data-lucide="cloud-check" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">${escapeHtml(t('online_synced_compact'))} (${appState.syncedCount})</span>
+            </div>
+            <button type="button" onclick="runDemoSync()" class="px-2 py-0.5 rounded-full hover:bg-[#15803D]/10 font-semibold flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Sync</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const bg = !appState.isOnline
+        ? 'bg-[#FEF3C7] border-[#B45309]/30 text-[#B45309]'
+        : conflictCount > 0 || failedCount > 0
+          ? 'bg-[#FEE2E2] border-[#B91C1C]/30 text-[#B91C1C]'
+          : 'bg-[#E0F2FE] border-[#0369A1]/30 text-[#0369A1]';
+
+      const icon = !appState.isOnline
+        ? 'cloud-off'
+        : conflictCount > 0 || failedCount > 0
+          ? 'alert-triangle'
+          : 'refresh-cw';
+
+      return `
+        <div class="w-full px-3 py-2 border-b ${bg} flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5 font-bold">
+            <i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i>
+            <span>${escapeHtml(appState.isOnline ? t('online') : t('offline'))}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${
+              pendingCount > 0
+                ? `<span class="inline-flex items-center gap-1 font-semibold text-[#0369A1]">
+                     <i data-lucide="hourglass" class="w-3.5 h-3.5"></i>
+                     <span>${escapeHtml(t('pending_sync'))}: ${pendingCount}</span>
+                   </span>`
+                : ''
+            }
+            ${
+              conflictCount > 0
+                ? `<button type="button" onclick="openConflictScreen()" class="px-2 py-0.5 rounded-lg bg-white border border-[#B91C1C]/40 text-[#B91C1C] font-bold inline-flex items-center gap-1 shadow-sm">
+                     <i data-lucide="git-merge" class="w-3.5 h-3.5"></i>
+                     <span>${escapeHtml(t('sync_conflict'))}: ${conflictCount}</span>
+                   </button>`
+                : ''
+            }
+            ${
+              appState.isOnline
+                ? `<button type="button" onclick="runDemoSync()" class="px-2 py-0.5 rounded-lg bg-white/80 font-bold text-[#0F766E] hover:bg-white inline-flex items-center gap-1">
+                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                     <span>${escapeHtml(t('sync_now'))}</span>
+                   </button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function runDemoSync() {
+      if (!appState.isOnline) {
+        showSnack(t('offline'));
+        return;
+      }
+      let flushed = 0;
+      appState.outbox.forEach((item) => {
+        if (item.status === 'PENDING') {
+          item.status = 'SYNCED';
+          flushed++;
+          appState.syncedCount++;
+        }
+      });
+      appState.patients.forEach((p) => { p.syncStatus = 'SYNCED'; });
+      appState.encounters.forEach((e) => { e.syncStatus = 'SYNCED'; });
+      appState.prescriptions.forEach((rx) => {
+        if (rx.status === 'PENDING_SYNC') rx.status = 'DRAFT';
+      });
+      renderApp();
+      showSnack(flushed > 0 ? `Synced ${flushed} pending outbox record(s) via /api/v1/sync/push.` : 'Delta pull up-to-date (change_seq).');
+    }
+
+    function openConflictScreen() {
+      appState.pushedScreen = { type: 'conflict' };
+      renderApp();
+    }
+
+    // =========================================================================
+    // SCREEN RENDERERS (Exact Baseline Flutter Layouts)
+    // =========================================================================
+
+    // 1. LoginScreen (mobile/lib/ui/screens/login_screen.dart)
+    function renderLoginScreen() {
+      return `
+        <div class="min-h-full flex items-center justify-center p-4 bg-[#F0FDFA]">
+          <div class="w-full max-w-[400px] m3-clinical-card p-5 space-y-3.5">
+            <div class="flex flex-col items-center text-center">
+              <div class="w-12 h-12 rounded-2xl bg-[#F0FDFA] border border-[#99F6E4] flex items-center justify-center text-[#0F766E]">
+                <i data-lucide="hospital" class="w-7 h-7"></i>
+              </div>
+              <p class="text-xs text-[#334155] mt-2">${escapeHtml(t('app_title'))}</p>
+              <h2 class="text-lg font-bold text-slate-900 mt-1">
+                ${escapeHtml(appState.isRegisterMode ? t('register_patient') : t('login'))}
+              </h2>
+            </div>
+
+            ${
+              appState.offlineSessionExpired
+                ? `<div class="p-2.5 rounded-lg bg-[#FEF3C7] border border-[#B45309] flex items-start gap-2 text-xs text-[#B45309]">
+                     <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                     <span>${escapeHtml(t('offline_session_locked'))}</span>
+                   </div>`
+                : ''
+            }
+
+            <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
+              ${
+                appState.isRegisterMode
+                  ? `<div>
+                       <label class="block text-[11px] font-semibold text-slate-600 mb-1">${escapeHtml(t('full_name'))}</label>
+                       <input id="loginName" class="m3-input" required minlength="2" placeholder="U Mya Win" />
+                     </div>
+                     <div>
+                       <label class="block text-[11px] font-semibold text-slate-600 mb-1">${escapeHtml(t('phone'))}</label>
+                       <input id="loginPhone" class="m3-input" placeholder="09777123456" />
+                     </div>`
+                  : ''
+              }
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">${escapeHtml(t('email'))}</label>
+                <input id="loginEmail" type="email" class="m3-input" required value="doctor@clinic.mm" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">${escapeHtml(t('password'))}</label>
+                <input id="loginPassword" type="password" class="m3-input" required minlength="8" value="Doctor@1234" />
+              </div>
+              <button type="submit" class="m3-btn-clinical w-full py-2.5">
+                ${escapeHtml(appState.isRegisterMode ? t('register_patient') : t('login'))}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onclick="appState.isRegisterMode = !appState.isRegisterMode; renderApp();"
+              class="w-full text-center text-xs font-semibold text-[#0F766E] hover:underline pt-1"
+            >
+              ${
+                appState.isRegisterMode
+                  ? `အကောင့်ရှိပြီးသားလား? ${escapeHtml(t('login'))}`
+                  : `လူနာအကောင့်သစ် ဖွင့်မည်လား? ${escapeHtml(t('register_patient'))}`
+              }
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      if (appState.offlineSessionExpired && !appState.isOnline) {
+        showSnack(t('offline_session_locked'));
+        return;
+      }
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const matched = appState.users.find((u) => u.email.toLowerCase() === email) || SEEDED_USERS[0];
+      if (!matched.isActive) {
+        showSnack('ဤအကောင့်ကို ပိတ်သိမ်းထားပါသည် (403 ACCOUNT_DISABLED)။');
+        return;
+      }
+      appState.offlineSessionExpired = false;
+      appState.currentUser = matched;
+      appState.selectedTabIndex = 0;
+      appState.pushedScreen = null;
+      renderApp();
+      showSnack(`Signed in as ${matched.fullName} (${matched.roles[0]})`);
+    }
+
+    // 2. SyncConflictScreen (mobile/lib/ui/screens/sync_conflict_screen.dart)
+    function renderSyncConflictScreen() {
+      const conflicts = appState.outbox.filter((e) => e.status === 'CONFLICT');
+      if (conflicts.length === 0) {
+        return `
+          <div class="h-full flex items-center justify-center p-6 text-center text-sm text-slate-600">
+            Sync Conflict သို့မဟုတ် Failed items မရှိပါ။
+          </div>
+        `;
+      }
+      return `
+        <div class="p-3 space-y-3">
+          ${conflicts
+            .map(
+              (item) => `
+            <div class="m3-clinical-card p-3.5 space-y-2.5">
+              <div class="flex items-center gap-2 font-bold text-sm text-slate-900">
+                <i data-lucide="git-merge" class="w-4 h-4 text-[#B91C1C]"></i>
+                <span>${escapeHtml(item.entityType)} (${escapeHtml(item.entityId.slice(0, 8))})</span>
+              </div>
+              <div class="text-xs">
+                <div class="font-semibold text-slate-700 mb-1">Local Payload (base v${item.baseVersion}):</div>
+                <pre class="mono text-[11px] p-2 rounded-lg bg-slate-50 border border-slate-200 overflow-x-auto">${escapeHtml(
+                  item.payloadJson
+                )}</pre>
+              </div>
+              <hr class="border-slate-200" />
+              <div class="text-xs">
+                <div class="font-semibold text-slate-700 mb-1">Server Snapshot (v${item.baseVersion + 1}):</div>
+                <pre class="mono text-[11px] p-2 rounded-lg bg-rose-50/60 border border-rose-200 overflow-x-auto">${escapeHtml(
+                  JSON.stringify(item.conflictServerSnapshot, null, 2)
+                )}</pre>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button type="button" onclick="resolveConflict('${item.id}', 'server')" class="m3-btn-outlined">
+                  ${escapeHtml(t('accept_server'))}
+                </button>
+                <button type="button" onclick="resolveConflict('${item.id}', 'local')" class="m3-btn-clinical">
+                  ${escapeHtml(t('keep_local'))}
+                </button>
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    function resolveConflict(outboxId, mode) {
+      const idx = appState.outbox.findIndex((e) => e.id === outboxId);
+      if (idx < 0) return;
+      if (mode === 'server') {
+        appState.outbox[idx].status = 'SYNCED';
+        appState.syncedCount++;
+        showSnack('Server snapshot accepted and applied to local SQLCipher DB.');
+      } else {
+        appState.outbox[idx].baseVersion += 1;
+        appState.outbox[idx].status = appState.isOnline ? 'SYNCED' : 'PENDING';
+        if (appState.isOnline) appState.syncedCount++;
+        showSnack(
+          appState.isOnline
+            ? 'Re-submitted with updated server base_version & new idempotency_key — SYNCED!'
+            : 'Queued in outbox with updated base_version (PENDING).'
+        );
+      }
+      if (appState.outbox.filter((e) => e.status === 'CONFLICT').length === 0) {
+        appState.pushedScreen = null;
+      }
+      renderApp();
+    }
+
+    // 3. PatientsScreen (Staff List vs Patient Own Portal)
+    function renderPatientsScreen() {
+      const u = appState.currentUser;
+      const isPatientOnly = hasRole(u, 'PATIENT') && !isStaff(u);
+
+      if (isPatientOnly) {
+        const p = appState.patients.find((x) => x.userId === u.id) || appState.patients[0];
+        const pEncs = appState.encounters.filter((e) => e.patientId === p.id);
+        const pRxs = appState.prescriptions.filter((r) => r.patientId === p.id);
+
+        return `
+          <div class="p-3.5 space-y-3">
+            ${renderAllergyBanner(p.allergies.map((a) => a.allergenName))}
+            <div class="m3-clinical-card p-3.5">
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(p.fullName)}</h3>
+              <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(p.clinicPatientNo)} · ${escapeHtml(p.gender)} · DOB: ${escapeHtml(p.dob)}</p>
+              <p class="text-xs text-slate-600">Phone: ${escapeHtml(p.phone)} · Blood Type: ${escapeHtml(p.bloodType || '-')}</p>
+            </div>
+
+            <h4 class="text-sm font-bold text-slate-800 pt-1">Visit Summaries &amp; Vitals (EMR)</h4>
+            ${
+              pEncs.length === 0
+                ? `<div class="m3-clinical-card p-3 text-xs text-slate-500">ဆေးကုသမှုမှတ်တမ်း မရှိသေးပါ။</div>`
+                : pEncs
+                    .map(
+                      (enc) => `
+                  <div class="m3-clinical-card p-3 space-y-1 text-xs">
+                    <div class="font-bold text-slate-900">${escapeHtml(enc.chiefComplaint)} (${escapeHtml(enc.status)})</div>
+                    ${enc.vitals
+                      .map(
+                        (v) =>
+                          `<div class="text-slate-700">BP: ${v.bpSystolic}/${v.bpDiastolic} mmHg · Temp: ${v.temperatureC} °C · BMI: ${v.derivedBmi} kg/m²</div>`
+                      )
+                      .join('')}
+                    ${enc.diagnoses.map((d) => `<div class="text-slate-800">Diagnosis: ${escapeHtml(d.description)}</div>`).join('')}
+                    ${enc.treatmentPlans.map((tp) => `<div class="text-slate-700">Plan: ${escapeHtml(tp.plan_text)}</div>`).join('')}
+                  </div>
+                `
+                    )
+                    .join('')
+            }
+
+            <h4 class="text-sm font-bold text-slate-800 pt-1">${escapeHtml(t('prescriptions'))}</h4>
+            ${
+              pRxs.length === 0
+                ? `<div class="m3-clinical-card p-3 text-xs text-slate-500">ဆေးညွှန်းမှတ်တမ်း မရှိသေးပါ။</div>`
+                : pRxs
+                    .map(
+                      (rx) => `
+                  <div class="m3-clinical-card p-3 flex items-start gap-2.5 text-xs">
+                    <i data-lucide="pill" class="w-4 h-4 text-[#0F766E] mt-0.5 shrink-0"></i>
+                    <div>
+                      <div class="font-bold text-slate-900">Rx · ${escapeHtml(rx.status)}</div>
+                      <div class="text-slate-600 mt-0.5">${rx.items
+                        .map((i) => `${escapeHtml(i.medicineName)}: ${escapeHtml(i.dosageInstructions)}`)
+                        .join('<br/>')}</div>
+                    </div>
+                  </div>
+                `
+                    )
+                    .join('')
+            }
+          </div>
+        `;
+      }
+
+      // Staff Search & Registration Mode
+      const canOpenEmr = hasRole(u, 'DOCTOR', 'NURSE');
+      const q = appState.patientSearchQuery.trim().toLowerCase();
+      const filtered = appState.patients.filter(
+        (p) =>
+          !q ||
+          p.fullName.toLowerCase().includes(q) ||
+          p.phone.toLowerCase().includes(q) ||
+          p.clinicPatientNo.toLowerCase().includes(q)
+      );
+
+      return `
+        <div class="p-3 space-y-3">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input
+                type="text"
+                value="${escapeHtml(appState.patientSearchQuery)}"
+                oninput="appState.patientSearchQuery = this.value; renderApp();"
+                placeholder="Name, Phone သို့မဟုတ် Patient No ဖြင့် ရှာရန်..."
+                class="m3-input pl-8 pr-7 text-xs"
+              />
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5"></i>
+            </div>
+            <button type="button" onclick="openRegisterPatientDialog()" class="m3-btn-clinical shrink-0">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>New</span>
+            </button>
+          </div>
+
+          ${
+            appState.duplicateWarning
+              ? `<div class="p-3 rounded-[10px] bg-[#FEF3C7] border border-[#B45309] flex items-center gap-2 text-xs text-[#B45309]">
+                   <i data-lucide="copy" class="w-4 h-4 shrink-0"></i>
+                   <span>${escapeHtml(appState.duplicateWarning)}</span>
+                 </div>`
+              : ''
+          }
+
+          ${filtered
+            .map(
+              (p) => `
+            <div class="m3-clinical-card p-3 space-y-1.5">
+              ${renderAllergyBanner(p.allergies.map((a) => a.allergenName))}
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-slate-900">${escapeHtml(p.fullName)}</h3>
+                <span class="mono text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                  p.syncStatus === 'SYNCED'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-300'
+                } inline-flex items-center gap-1">
+                  <i data-lucide="${p.syncStatus === 'SYNCED' ? 'cloud-check' : 'hourglass'}" class="w-3 h-3"></i>
+                  <span>${escapeHtml(p.syncStatus)}</span>
+                </span>
+              </div>
+              <p class="text-xs text-slate-600">
+                ${escapeHtml(p.clinicPatientNo)} · ${escapeHtml(p.gender)} · DOB: ${escapeHtml(p.dob)} · ${escapeHtml(p.phone)}
+              </p>
+              ${
+                canOpenEmr
+                  ? `<div class="flex justify-end pt-1">
+                       <button
+                         type="button"
+                         onclick="openEncounterScreen('${p.id}')"
+                         class="text-xs font-bold text-[#0F766E] hover:bg-[#0F766E]/10 px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5"
+                       >
+                         <i data-lucide="file-heart" class="w-3.5 h-3.5"></i>
+                         <span>${escapeHtml(t('encounters'))}</span>
+                       </button>
+                     </div>`
+                  : `<div class="text-[11px] text-slate-400 italic pt-0.5">
+                       Receptionist scope: Clinical EMR access restricted (HTTP 403)
+                     </div>`
+              }
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    function openRegisterPatientDialog() {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-base text-slate-900">${escapeHtml(t('register_patient'))}</div>
+        <form onsubmit="submitNewPatient(event)" class="p-4 space-y-2.5 overflow-y-auto text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">${escapeHtml(t('full_name'))} *</label>
+            <input id="regPatName" class="m3-input" required minlength="2" placeholder="U Tun Linn" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">DOB (YYYY-MM-DD)</label>
+              <input id="regPatDob" class="m3-input" required pattern="\\d{4}-\\d{2}-\\d{2}" value="1990-01-01" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Gender</label>
+              <select id="regPatGender" class="m3-input">
+                <option value="MALE">MALE</option>
+                <option value="FEMALE">FEMALE</option>
+                <option value="OTHER">OTHER</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">${escapeHtml(t('phone'))} *</label>
+            <input id="regPatPhone" class="m3-input" required minlength="5" placeholder="09798877665" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Address</label>
+            <input id="regPatAddr" class="m3-input" placeholder="Yangon" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Known Allergy (optional, e.g. Penicillin)</label>
+            <input id="regPatAllergy" class="m3-input" placeholder="Penicillin" />
+          </div>
+          <div class="flex justify-end gap-2 pt-3">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">${escapeHtml(t('cancel'))}</button>
+            <button type="submit" class="m3-btn-clinical">${escapeHtml(t('save'))}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitNewPatient(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('regPatName').value.trim();
+      const dob = document.getElementById('regPatDob').value.trim();
+      const gender = document.getElementById('regPatGender').value;
+      const phone = document.getElementById('regPatPhone').value.trim();
+      const address = document.getElementById('regPatAddr').value.trim();
+      const allergy = document.getElementById('regPatAllergy').value.trim();
+
+      const isDup = appState.patients.some(
+        (p) => p.dob === dob && (p.phone === phone || p.fullName.toLowerCase() === fullName.toLowerCase())
+      );
+      appState.duplicateWarning = isDup ? t('duplicate_warning') : null;
+
+      const id = 'pat-' + Math.random().toString(36).slice(2, 7);
+      const syncStatus = appState.isOnline ? 'SYNCED' : 'PENDING_SYNC';
+      const patNo = appState.isOnline
+        ? `SC-2026-00${appState.patients.length + 60}`
+        : `SC-OFF-${id.slice(-4).toUpperCase()}`;
+
+      const newPat = {
+        id,
+        userId: null,
+        clinicPatientNo: patNo,
+        fullName,
+        dob,
+        gender,
+        phone,
+        address,
+        bloodType: '-',
+        version: 1,
+        syncStatus,
+        allergies: allergy ? [{ allergenName: allergy, severity: 'SEVERE' }] : [],
+      };
+      appState.patients.unshift(newPat);
+
+      if (!appState.isOnline) {
+        addOutboxEvent('PATIENT', id, { full_name: fullName, dob, phone, clinic_patient_no: patNo });
+      } else {
+        appState.syncedCount++;
+      }
+      closeModal();
+      renderApp();
+      showSnack(
+        appState.isOnline
+          ? `Patient ${fullName} registered & synced.`
+          : `Saved offline in SQLCipher + outbox_events (PENDING_SYNC).`
+      );
+    }
+
+    // 4. EncounterScreen (Pushed Clinical EMR + Vitals + SOAP + Diagnosis + Amend + Prescriptions)
+    function openEncounterScreen(patientId) {
+      appState.pushedScreen = { type: 'encounter', patientId };
+      renderApp();
+    }
+
+    function renderEncounterScreen(patientId) {
+      const patient = appState.patients.find((p) => p.id === patientId) || appState.patients[0];
+      const isDoctor = hasRole(appState.currentUser, 'DOCTOR');
+      const isNurse = hasRole(appState.currentUser, 'NURSE');
+      const pEncs = appState.encounters.filter((e) => e.patientId === patient.id);
+      const pRxs = appState.prescriptions.filter((r) => r.patientId === patient.id);
+
+      return `
+        <div class="p-3.5 space-y-3">
+          ${renderAllergyBanner(patient.allergies.map((a) => a.allergenName))}
+
+          ${
+            pEncs.length === 0
+              ? `<div class="m3-clinical-card p-4 text-xs text-slate-600">Clinical encounter မှတ်တမ်း မရှိသေးပါ။ (+ ခလုတ်နှိပ်၍ စတင်ပါ)</div>`
+              : pEncs
+                  .map(
+                    (enc) => `
+                <div class="m3-clinical-card p-3.5 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900">Status: ${escapeHtml(enc.status)} (v${enc.version})</span>
+                    <span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200">${escapeHtml(enc.syncStatus)}</span>
+                  </div>
+                  <div class="text-slate-800"><span class="font-semibold">Chief Complaint:</span> ${escapeHtml(enc.chiefComplaint)}</div>
+
+                  ${enc.vitals
+                    .map(
+                      (v) => `
+                    <div class="p-2.5 rounded-lg bg-[#F0FDFA] border border-[#99F6E4]/70 text-slate-800 space-y-0.5">
+                      <div>Vitals: BP ${v.bpSystolic ?? '-'} / ${v.bpDiastolic ?? '-'} mmHg · HR ${v.heartRate ?? '-'} bpm · Temp ${v.temperatureC ?? '-'} °C · SpO₂ ${v.spo2Pct ?? '-'} %</div>
+                      ${
+                        v.derivedBmi
+                          ? `<div class="font-bold text-[#0F766E]">${escapeHtml(t('derived_bmi_label'))}: ${v.derivedBmi} kg/m²</div>`
+                          : ''
+                      }
+                    </div>
+                  `
+                    )
+                    .join('')}
+
+                  ${enc.notes
+                    .map(
+                      (n) => `<div class="text-slate-700"><span class="mono text-[10.5px] font-semibold text-[#134E4A]">Note [${escapeHtml(n.note_type)}]:</span> ${escapeHtml(n.content)}</div>`
+                    )
+                    .join('')}
+
+                  ${enc.diagnoses
+                    .map(
+                      (d) => `<div class="font-semibold text-slate-900">Diagnosis: ${escapeHtml(d.description)} (${escapeHtml(d.icd10_code || '-')})</div>`
+                    )
+                    .join('')}
+
+                  ${enc.treatmentPlans
+                    .map((tp) => `<div class="text-slate-700">Plan: ${escapeHtml(tp.plan_text)}</div>`)
+                    .join('')}
+
+                  ${enc.amendments
+                    .map(
+                      (am) => `<div class="p-2 rounded bg-amber-50 border border-amber-200 text-amber-900">Amendment (v${am.new_version}): ${escapeHtml(am.reason)}</div>`
+                    )
+                    .join('')}
+
+                  <div class="flex flex-wrap gap-1.5 pt-1.5">
+                    ${
+                      enc.status !== 'FINALIZED'
+                        ? `<button type="button" onclick="openVitalsDialog('${enc.id}')" class="m3-btn-outlined">
+                             <i data-lucide="activity" class="w-3.5 h-3.5"></i><span>Vitals</span>
+                           </button>
+                           <button type="button" onclick="openNoteDialog('${enc.id}')" class="m3-btn-outlined">
+                             <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i><span>Add Note</span>
+                           </button>`
+                        : ''
+                    }
+                    ${
+                      isDoctor && enc.status !== 'FINALIZED'
+                        ? `<button type="button" onclick="openDiagDialog('${enc.id}', false)" class="m3-btn-outlined">
+                             <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i><span>Diagnosis &amp; Plan</span>
+                           </button>`
+                        : ''
+                    }
+                    ${
+                      isDoctor && enc.status === 'FINALIZED'
+                        ? `<button type="button" onclick="openDiagDialog('${enc.id}', true)" class="m3-btn-outlined">
+                             <i data-lucide="file-pen-line" class="w-3.5 h-3.5"></i><span>Amend</span>
+                           </button>`
+                        : ''
+                    }
+                    ${
+                      isDoctor
+                        ? `<button type="button" onclick="openPrescribeDialog('${enc.id}', '${patient.id}')" class="m3-btn-clinical">
+                             <i data-lucide="pill" class="w-3.5 h-3.5"></i><span>Prescribe</span>
+                           </button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              `
+                  )
+                  .join('')
+          }
+
+          <h4 class="text-sm font-bold text-slate-800 pt-1">${escapeHtml(t('prescriptions'))}</h4>
+          ${
+            pRxs.length === 0
+              ? `<div class="m3-clinical-card p-3 text-xs text-slate-500">ဆေးညွှန်းမှတ်တမ်း မရှိသေးပါ။</div>`
+              : pRxs
+                  .map(
+                    (rx) => `
+                <div class="m3-clinical-card p-3 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-slate-900">Rx ${escapeHtml(rx.id.slice(0, 8))} · ${escapeHtml(rx.status)}</span>
+                  </div>
+                  <div class="text-slate-700">
+                    ${rx.items
+                      .map((it) => `${escapeHtml(it.medicineName)} — ${escapeHtml(it.dosageInstructions)} (${escapeHtml(it.frequency)} × ${it.durationDays}d, Qty: ${it.quantity})`)
+                      .join('<br/>')}
+                  </div>
+                  ${
+                    rx.allergyWarnings && rx.allergyWarnings.length > 0
+                      ? `<div class="p-2 rounded bg-[#FEE2E2] text-[#B91C1C] text-[11.5px] font-semibold">
+                           ${rx.allergyWarnings.map((w) => escapeHtml(w)).join('<br/>')}
+                         </div>`
+                      : ''
+                  }
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    ${
+                      isDoctor && rx.status === 'DRAFT'
+                        ? `<button type="button" onclick="authorizeRx('${rx.id}')" class="m3-btn-outlined">Authorize</button>`
+                        : ''
+                    }
+                    ${
+                      (isDoctor || isNurse) && rx.status === 'AUTHORIZED'
+                        ? `<button type="button" onclick="dispenseRx('${rx.id}')" class="m3-btn-clinical">Dispense (ACID)</button>`
+                        : ''
+                    }
+                    ${
+                      isDoctor && (rx.status === 'AUTHORIZED' || rx.status === 'DISPENSED')
+                        ? `<button type="button" onclick="voidRx('${rx.id}')" class="text-xs font-bold text-[#B91C1C] px-2.5 py-1 rounded hover:bg-rose-50">Void Rx</button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+              `
+                  )
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function openNewEncounterDialog(patientId) {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Start Clinical Encounter</div>
+        <form onsubmit="submitNewEncounter(event, '${patientId}')" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Chief Complaint *</label>
+            <textarea id="newEncComplaint" rows="3" required minlength="2" class="m3-input" placeholder="ဖျားနာခြင်း၊ ချောင်းဆိုးခြင်း..."></textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Create</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitNewEncounter(e, patientId) {
+      e.preventDefault();
+      const chiefComplaint = document.getElementById('newEncComplaint').value.trim();
+      const id = 'enc-' + Math.random().toString(36).slice(2, 6);
+      const syncStatus = appState.isOnline ? 'SYNCED' : 'PENDING_SYNC';
+      appState.encounters.unshift({
+        id,
+        patientId,
+        doctorId: 'u-doc-01',
+        chiefComplaint,
+        status: 'DRAFT',
+        version: 1,
+        syncStatus,
+        vitals: [],
+        notes: [],
+        diagnoses: [],
+        treatmentPlans: [],
+        amendments: [],
+      });
+      if (!appState.isOnline) {
+        addOutboxEvent('CLINICAL_ENCOUNTER', id, { patient_id: patientId, chief_complaint: chiefComplaint });
+      }
+      closeModal();
+      renderApp();
+      showSnack(appState.isOnline ? 'Encounter ဖန်တီးပြီးပါပြီ။' : 'Offline Encounter Draft သိမ်းဆည်းပြီး (PENDING_SYNC)။');
+    }
+
+    function openVitalsDialog(encId) {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Record Vital Signs (Section 4.4.1)</div>
+        <form onsubmit="submitVitals(event, '${encId}')" class="p-4 space-y-2 overflow-y-auto text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">Systolic BP (mmHg, 40-300)</label>
+              <input id="vSys" type="number" class="m3-input" value="126" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">Diastolic BP (mmHg, 20-200)</label>
+              <input id="vDia" type="number" class="m3-input" value="82" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">HR (bpm)</label>
+              <input id="vHr" type="number" class="m3-input" value="76" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">Temp (°C)</label>
+              <input id="vTemp" type="number" step="0.1" class="m3-input" value="37.1" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">SpO₂ (%)</label>
+              <input id="vSpo2" type="number" class="m3-input" value="99" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">Weight (kg, 0.5-350)</label>
+              <input id="vWt" type="number" step="0.1" class="m3-input" value="65" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-0.5">Height (cm, 30-250)</label>
+              <input id="vHt" type="number" step="0.1" class="m3-input" value="165" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Save Vitals</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitVitals(e, encId) {
+      e.preventDefault();
+      const sys = parseInt(document.getElementById('vSys').value, 10);
+      const dia = parseInt(document.getElementById('vDia').value, 10);
+      const hr = parseInt(document.getElementById('vHr').value, 10);
+      const temp = parseFloat(document.getElementById('vTemp').value);
+      const spo2 = parseInt(document.getElementById('vSpo2').value, 10);
+      const wt = parseFloat(document.getElementById('vWt').value);
+      const ht = parseFloat(document.getElementById('vHt').value);
+
+      if (sys < 40 || sys > 300 || dia < 20 || dia > 200 || sys <= dia) {
+        showSnack('Plausibility Error: Systolic (40-300) သည် Diastolic (20-200) ထက် ကြီးရမည်။');
+        return;
+      }
+      if (temp < 30 || temp > 45 || spo2 < 40 || spo2 > 100) {
+        showSnack('Plausibility Error: Temp (30-45 °C) သို့မဟုတ် SpO₂ (40-100%) ပြင်ပရောက်နေပါသည်။');
+        return;
+      }
+      const bmi = wt > 0 && ht > 0 ? Number((wt / Math.pow(ht / 100, 2)).toFixed(2)) : null;
+      const enc = appState.encounters.find((x) => x.id === encId);
+      if (enc) {
+        enc.vitals.unshift({ bpSystolic: sys, bpDiastolic: dia, heartRate: hr, temperatureC: temp, spo2Pct: spo2, weightKg: wt, heightCm: ht, derivedBmi: bmi });
+        if (!appState.isOnline) {
+          enc.syncStatus = 'PENDING_SYNC';
+          addOutboxEvent('VITAL_SIGN', 'vit-' + Date.now().toString().slice(-4), { encounter_id: encId, bp_systolic: sys, bp_diastolic: dia, derived_bmi: bmi });
+        }
+      }
+      closeModal();
+      renderApp();
+      showSnack(appState.isOnline ? `Vital Signs (Derived BMI: ${bmi} kg/m²) မှတ်တမ်းတင်ပြီးပါပြီ။` : 'Vitals ကို Offline Outbox တွင် သိမ်းဆည်းပြီးပါပြီ (PENDING_SYNC)။');
+    }
+
+    function openNoteDialog(encId) {
+      const isDoctor = hasRole(appState.currentUser, 'DOCTOR');
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Add Clinical / Triage Note</div>
+        <form onsubmit="submitNote(event, '${encId}')" class="p-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Note Type</label>
+            <select id="noteTypeSel" class="m3-input">
+              <option value="NURSING_TRIAGE">NURSING_TRIAGE</option>
+              ${
+                isDoctor
+                  ? `<option value="CLINICAL_SOAP" selected>CLINICAL_SOAP</option>
+                     <option value="TELEHEALTH_CONSULT">TELEHEALTH_CONSULT</option>`
+                  : ''
+              }
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Note Content</label>
+            <textarea id="noteBodyTxt" rows="3" required class="m3-input" placeholder="Clinical observations..."></textarea>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Save Note</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitNote(e, encId) {
+      e.preventDefault();
+      const note_type = document.getElementById('noteTypeSel').value;
+      const content = document.getElementById('noteBodyTxt').value.trim();
+      const enc = appState.encounters.find((x) => x.id === encId);
+      if (enc) enc.notes.push({ note_type, content });
+      closeModal();
+      renderApp();
+      showSnack('Clinical note added.');
+    }
+
+    function openDiagDialog(encId, isAmend) {
+      const enc = appState.encounters.find((x) => x.id === encId);
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">
+          ${isAmend ? `Audited Amendment (v${enc.version})` : 'Diagnosis & Plan (Doctor Only)'}
+        </div>
+        <form onsubmit="submitDiagOrAmend(event, '${encId}', ${isAmend})" class="p-4 space-y-2.5 text-xs">
+          ${
+            isAmend
+              ? `<div>
+                   <label class="block font-semibold text-slate-600 mb-1">Amendment Reason (Required) *</label>
+                   <input id="amendReason" required minlength="3" class="m3-input" placeholder="Updated assessment after review" />
+                 </div>`
+              : ''
+          }
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Clinical Diagnosis *</label>
+            <input id="diagDesc" required minlength="2" class="m3-input" placeholder="Acute bacterial pharyngitis (J02.0)" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Treatment Plan</label>
+            <input id="diagPlan" class="m3-input" placeholder="Warm saline gargle, rest, hydration" />
+          </div>
+          ${
+            !isAmend
+              ? `<label class="flex items-center gap-2 pt-1 font-semibold text-slate-700">
+                   <input id="diagFinalize" type="checkbox" checked class="rounded" />
+                   <span>Finalize Encounter</span>
+                 </label>`
+              : ''
+          }
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Save</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitDiagOrAmend(e, encId, isAmend) {
+      e.preventDefault();
+      const enc = appState.encounters.find((x) => x.id === encId);
+      const desc = document.getElementById('diagDesc').value.trim();
+      const plan = document.getElementById('diagPlan').value.trim();
+      if (enc) {
+        enc.diagnoses.push({ icd10_code: 'J02', description: desc });
+        if (plan) enc.treatmentPlans.push({ plan_text: plan });
+        enc.version += 1;
+        if (isAmend) {
+          const reason = document.getElementById('amendReason').value.trim();
+          enc.amendments.push({ new_version: enc.version, reason });
+          appState.auditLogs.unshift({ action: 'ENCOUNTER_AMENDED', entity_type: 'CLINICAL_ENCOUNTER', created_at: 'Just now' });
+        } else if (document.getElementById('diagFinalize').checked) {
+          enc.status = 'FINALIZED';
+        }
+      }
+      closeModal();
+      renderApp();
+      showSnack(isAmend ? 'Audited Amendment ထည့်သွင်းပြီးပါပြီ။' : 'Clinical Encounter Saved.');
+    }
+
+    function checkAllergyCrossMatch(patient, med) {
+      if (!patient || !med) return [];
+      const medText = `${med.name} ${med.genericName}`.toLowerCase();
+      const groups = {
+        penicillin: ['amoxicillin', 'ampicillin', 'penicillin', 'augmentin'],
+        sulfa: ['sulfamethoxazole', 'cotrimoxazole', 'sulfa'],
+      };
+      const hits = [];
+      for (const al of patient.allergies) {
+        const a = al.allergenName.toLowerCase();
+        let matched = medText.includes(a);
+        for (const [k, members] of Object.entries(groups)) {
+          if (a.includes(k) && members.some((m) => medText.includes(m))) matched = true;
+        }
+        if (matched) hits.push(`${al.allergenName} (${al.severity}) <-> ${med.name}`);
+      }
+      return hits;
+    }
+
+    function openPrescribeDialog(encId, patientId) {
+      const patient = appState.patients.find((p) => p.id === patientId);
+      const optionsHtml = appState.medicines
+        .map(
+          (m) =>
+            `<option value="${m.id}">${escapeHtml(m.name)} (${escapeHtml(m.genericName)} ${escapeHtml(m.strength)}) · Stock: ${m.stockQty}</option>`
+        )
+        .join('');
+
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Create Prescription (Doctor Only)</div>
+        <form onsubmit="submitPrescription(event, '${encId}', '${patientId}')" class="p-4 space-y-2.5 overflow-y-auto text-xs">
+          ${renderAllergyBanner(patient.allergies.map((a) => a.allergenName))}
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Select Medicine (FR-PHARM)</label>
+            <select id="rxMedSelect" onchange="updateRxAllergyPreview('${patientId}')" class="m3-input">${optionsHtml}</select>
+          </div>
+          <div id="rxAllergyCrossAlert"></div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Dosage Instructions *</label>
+            <input id="rxDose" required class="m3-input" value="1 tab after meal" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Frequency</label>
+              <input id="rxFreq" required class="m3-input" value="BID" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Days</label>
+              <input id="rxDays" type="number" min="1" required class="m3-input" value="5" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Quantity</label>
+              <input id="rxQty" type="number" min="1" required class="m3-input" value="10" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Create Rx</button>
+          </div>
+        </form>
+      `);
+      updateRxAllergyPreview(patientId);
+    }
+
+    function updateRxAllergyPreview(patientId) {
+      const patient = appState.patients.find((p) => p.id === patientId);
+      const medId = document.getElementById('rxMedSelect').value;
+      const med = appState.medicines.find((m) => m.id === medId);
+      const hits = checkAllergyCrossMatch(patient, med);
+      const box = document.getElementById('rxAllergyCrossAlert');
+      if (hits.length > 0) {
+        box.innerHTML = `
+          <div class="p-2.5 rounded-lg bg-[#FEE2E2] border border-[#B91C1C] text-[#B91C1C] font-semibold text-[11.5px]">
+            Allergy Cross-Check Alert: ${escapeHtml(hits.join(', '))}<br/>
+            Non-blocking warning — ဆရာဝန်၏ ဆေးပညာဆုံးဖြတ်ချက်ဖြင့် စိစစ်အတည်ပြုပါ။
+          </div>
+        `;
+      } else {
+        box.innerHTML = '';
+      }
+    }
+
+    function submitPrescription(e, encId, patientId) {
+      e.preventDefault();
+      const patient = appState.patients.find((p) => p.id === patientId);
+      const medId = document.getElementById('rxMedSelect').value;
+      const med = appState.medicines.find((m) => m.id === medId);
+      const dose = document.getElementById('rxDose').value.trim();
+      const freq = document.getElementById('rxFreq').value.trim();
+      const days = parseInt(document.getElementById('rxDays').value, 10);
+      const qty = parseInt(document.getElementById('rxQty').value, 10);
+      const warnings = checkAllergyCrossMatch(patient, med);
+      const id = 'rx-' + Math.random().toString(36).slice(2, 8);
+      const status = appState.isOnline ? 'AUTHORIZED' : 'PENDING_SYNC';
+
+      appState.prescriptions.unshift({
+        id,
+        patientId,
+        encounterId: encId,
+        status,
+        allergyWarnings: warnings.map((w) => `Clinical Warning: ${w}`),
+        items: [
+          {
+            medicineId: med.id,
+            medicineName: `${med.name} (${med.strength})`,
+            dosageInstructions: dose,
+            frequency: freq,
+            durationDays: days,
+            quantity: qty,
+          },
+        ],
+      });
+      if (!appState.isOnline) {
+        addOutboxEvent('PRESCRIPTION', id, { patient_id: patientId, medicine: med.name, quantity: qty, status: 'DRAFT' });
+      }
+      closeModal();
+      renderApp();
+      showSnack(
+        !appState.isOnline
+          ? 'Offline Rx Draft (PENDING_SYNC) — Stock မနှုတ်သေးပါ။'
+          : warnings.length > 0
+            ? `Allergy Warning (${warnings.length}) တွေ့ရှိပါသည် — စိစစ်ပါ။`
+            : 'ဆေးညွှန်း AUTHORIZED မှတ်တမ်းတင်ပြီးပါပြီ။'
+      );
+    }
+
+    function authorizeRx(rxId) {
+      const rx = appState.prescriptions.find((r) => r.id === rxId);
+      if (rx) rx.status = 'AUTHORIZED';
+      renderApp();
+      showSnack('ဆေးညွှန်း AUTHORIZED ဖြစ်ပါပြီ။');
+    }
+
+    function dispenseRx(rxId) {
+      if (!appState.isOnline) {
+        showSnack('503 OFFLINE_DISPENSING_BLOCKED: ဆေးထုတ်ပေးခြင်းကို Server နှင့် Online ချိတ်ဆက်ပြီးမှသာ အတည်ပြုနိုင်ပါသည်။');
+        return;
+      }
+      const rx = appState.prescriptions.find((r) => r.id === rxId);
+      if (!rx) return;
+      for (const it of rx.items) {
+        const med = appState.medicines.find((m) => m.id === it.medicineId);
+        if (med) {
+          const validBatches = med.batches.filter((b) => !b.isExpired && b.batchQty > 0);
+          const validStock = validBatches.reduce((s, b) => s + b.batchQty, 0);
+          if (validStock < it.quantity) {
+            showSnack(`409 EXPIRED_OR_INSUFFICIENT_BATCH: '${med.name}' အတွက် သက်တမ်းမကုန်သေးသော လက်ကျန် မလုံလောက်ပါ။`);
+            return;
+          }
+          med.stockQty -= it.quantity;
+          validBatches[0].batchQty -= it.quantity;
+        }
+      }
+      rx.status = 'DISPENSED';
+      appState.auditLogs.unshift({ action: 'PRESCRIPTION_DISPENSED', entity_type: 'PRESCRIPTION', created_at: 'Just now' });
+      renderApp();
+      showSnack('ဆေးထုတ်ပေးခြင်း (SELECT FOR UPDATE + FEFO Stock Deduction) ပြီးစီးပါပြီ။');
+    }
+
+    function voidRx(rxId) {
+      const rx = appState.prescriptions.find((r) => r.id === rxId);
+      if (!rx) return;
+      if (rx.status === 'DISPENSED') {
+        for (const it of rx.items) {
+          const med = appState.medicines.find((m) => m.id === it.medicineId);
+          if (med) {
+            med.stockQty += it.quantity;
+            if (med.batches[0]) med.batches[0].batchQty += it.quantity;
+          }
+        }
+      }
+      rx.status = 'VOIDED';
+      renderApp();
+      showSnack('ဆေးညွှန်း ပယ်ဖျက်ပြီး VOID_RETURN Stock ပြန်သွင်းပြီးပါပြီ။');
+    }
+
+    // 5. AppointmentsScreen
+    function renderAppointmentsScreen() {
+      const u = appState.currentUser;
+      const staff = isStaff(u);
+      const canTelehealth = !hasRole(u, 'RECEPTIONIST') || hasRole(u, 'DOCTOR', 'NURSE');
+
+      const list = appState.appointments.filter((a) => {
+        if (!staff && a.patientId !== 'pat-01') return false;
+        if (appState.queueOnly && !['BOOKED', 'CHECKED_IN', 'IN_PROGRESS', 'PENDING_SYNC'].includes(a.status)) return false;
+        return true;
+      });
+
+      return `
+        <div class="p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <button
+              type="button"
+              onclick="appState.queueOnly = !appState.queueOnly; renderApp();"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                appState.queueOnly
+                  ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                  : 'bg-white text-slate-700 border-slate-300'
+              }"
+            >
+              Waiting Queue Only
+            </button>
+            <button type="button" onclick="openBookApptDialog()" class="m3-btn-clinical">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+              <span>Book</span>
+            </button>
+          </div>
+
+          ${list
+            .map(
+              (a) => `
+            <div class="m3-clinical-card p-3 space-y-2 text-xs">
+              <div class="flex items-start gap-2.5">
+                <i data-lucide="${a.visitType === 'TELEHEALTH' ? 'video' : 'hospital'}" class="w-5 h-5 text-[#0F766E] shrink-0 mt-0.5"></i>
+                <div class="flex-1">
+                  <div class="font-bold text-slate-900">
+                    ${escapeHtml(a.visitType)} · ${escapeHtml(a.status)}${a.queueNumber ? ` (Queue #${a.queueNumber})` : ''}
+                  </div>
+                  <div class="text-slate-600 mt-0.5">Patient: ${escapeHtml(a.patientName)}</div>
+                  <div class="text-slate-600">Scheduled: ${escapeHtml(a.scheduledAt)}</div>
+                  ${a.reasonForVisit ? `<div class="text-slate-700 mt-0.5">${escapeHtml(a.reasonForVisit)}</div>` : ''}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                ${
+                  a.visitType === 'TELEHEALTH' && canTelehealth
+                    ? `<button type="button" onclick="openTelehealthModal('${a.id}')" class="m3-btn-outlined">
+                         <i data-lucide="video" class="w-3.5 h-3.5"></i><span>Tele-Health Link</span>
+                       </button>`
+                    : a.visitType === 'TELEHEALTH' && !canTelehealth
+                      ? `<span class="text-[11px] text-slate-400 italic">Tele-Health URL hidden for Receptionist (403)</span>`
+                      : ''
+                }
+                ${
+                  staff && a.status === 'BOOKED'
+                    ? `<button type="button" onclick="transitionAppt('${a.id}', 'CHECKED_IN')" class="text-xs font-bold text-[#0F766E] px-2 py-1">Check-in</button>`
+                    : ''
+                }
+                ${
+                  staff && a.status === 'CHECKED_IN'
+                    ? `<button type="button" onclick="transitionAppt('${a.id}', 'IN_PROGRESS')" class="text-xs font-bold text-[#0F766E] px-2 py-1">Start</button>`
+                    : ''
+                }
+                ${
+                  staff && a.status === 'IN_PROGRESS'
+                    ? `<button type="button" onclick="transitionAppt('${a.id}', 'COMPLETED')" class="text-xs font-bold text-[#0F766E] px-2 py-1">Complete</button>`
+                    : ''
+                }
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    function transitionAppt(id, next) {
+      const a = appState.appointments.find((x) => x.id === id);
+      if (a) a.status = next;
+      renderApp();
+      showSnack(`Appointment transitioned to ${next}.`);
+    }
+
+    function openTelehealthModal(apptId) {
+      if (!appState.isOnline) {
+        showSnack(t('telehealth_connectivity_notice'));
+        return;
+      }
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">${escapeHtml(t('telehealth'))}</div>
+        <div class="p-4 space-y-3 text-xs">
+          ${renderEmergencyBanner('Emergency Care Guidance', t('telehealth_emergency_notice'))}
+          <div class="flex items-start gap-2 text-[#0369A1]">
+            <i data-lucide="wifi" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <span>${escapeHtml(t('telehealth_connectivity_notice'))}</span>
+          </div>
+          <div class="text-slate-700 font-medium">Provider: Jitsi · Status: SCHEDULED</div>
+          <div class="mono text-[11px] p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-[#1D4ED8] font-semibold break-all">
+            https://meet.jit.si/sc-emr-${escapeHtml(apptId)}-9f82c1d4a7b0e315
+          </div>
+          <div class="flex justify-end pt-1">
+            <button type="button" onclick="closeModal()" class="m3-btn-clinical">OK</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openBookApptDialog() {
+      const patOpts = appState.patients
+        .map((p) => `<option value="${p.id}">${escapeHtml(p.fullName)} (${escapeHtml(p.clinicPatientNo)})</option>`)
+        .join('');
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">${escapeHtml(t('appointments'))}</div>
+        <form onsubmit="submitBookAppt(event)" class="p-4 space-y-2.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Patient</label>
+            <select id="bkPat" class="m3-input">${patOpts}</select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Visit Type</label>
+            <select id="bkType" class="m3-input">
+              <option value="CLINIC">CLINIC</option>
+              <option value="TELEHEALTH">TELEHEALTH</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Reason for visit</label>
+            <input id="bkReason" class="m3-input" placeholder="General consultation" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">${escapeHtml(t('cancel'))}</button>
+            <button type="submit" class="m3-btn-clinical">${escapeHtml(t('confirm'))}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitBookAppt(e) {
+      e.preventDefault();
+      const patId = document.getElementById('bkPat').value;
+      const pat = appState.patients.find((p) => p.id === patId);
+      const visitType = document.getElementById('bkType').value;
+      const reasonForVisit = document.getElementById('bkReason').value.trim();
+      const id = 'apt-0' + (appState.appointments.length + 1);
+      const status = appState.isOnline ? 'BOOKED' : 'PENDING_SYNC';
+
+      appState.appointments.unshift({
+        id,
+        patientId: patId,
+        patientName: pat ? pat.fullName : 'Patient',
+        doctorId: 'u-doc-01',
+        visitType,
+        status,
+        queueNumber: appState.appointments.length + 1,
+        scheduledAt: '2026-12-08 14:30',
+        reasonForVisit,
+      });
+      if (!appState.isOnline) {
+        addOutboxEvent('APPOINTMENT', id, { patient_id: patId, visit_type: visitType, status: 'PENDING_SYNC' });
+      }
+      closeModal();
+      renderApp();
+      showSnack(appState.isOnline ? 'Appointment booked.' : 'Appointment queued offline (PENDING_SYNC).');
+    }
+
+    // 6. PharmacyScreen
+    function renderPharmacyScreen() {
+      const isAdmin = hasRole(appState.currentUser, 'ADMIN');
+      const meds = appState.medicines.filter((m) => !appState.lowStockOnly || m.stockQty <= m.reorderLevel);
+
+      return `
+        <div class="p-3 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onclick="appState.lowStockOnly = !appState.lowStockOnly; renderApp();"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                appState.lowStockOnly
+                  ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                  : 'bg-white text-slate-700 border-slate-300'
+              }"
+            >
+              Low-Stock Only
+            </button>
+            ${
+              isAdmin
+                ? `<button type="button" onclick="openAddMedicineDialog()" class="m3-btn-clinical">
+                     <i data-lucide="plus" class="w-4 h-4"></i><span>Add Medicine</span>
+                   </button>`
+                : ''
+            }
+          </div>
+
+          ${meds
+            .map((m) => {
+              const isLow = m.stockQty <= m.reorderLevel;
+              return `
+                <div class="m3-clinical-card p-3 space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-bold text-sm text-slate-900">${escapeHtml(m.name)} (${escapeHtml(m.genericName)}) ${escapeHtml(m.strength)}</h3>
+                    ${
+                      isLow
+                        ? `<span class="px-2 py-0.5 rounded-md bg-[#FEE2E2] text-[#B91C1C] font-bold text-[10px] inline-flex items-center gap-1 shrink-0">
+                             <i data-lucide="alert-triangle" class="w-3 h-3"></i><span>LOW STOCK</span>
+                           </span>`
+                        : ''
+                    }
+                  </div>
+                  <div class="text-slate-700">${escapeHtml(m.formulation)} · Price: ${escapeHtml(m.unitPrice)} MMK / ${escapeHtml(m.unit)} · Stock: <strong>${m.stockQty}</strong></div>
+                  <div class="space-y-1 pt-0.5">
+                    ${m.batches
+                      .map(
+                        (b) => `
+                      <div class="flex items-center gap-1.5 ${b.isExpired ? 'text-[#B91C1C] font-semibold' : 'text-slate-600'}">
+                        <i data-lucide="${b.isExpired ? 'octagon-alert' : 'package'}" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span>Batch ${escapeHtml(b.batchNumber)}: ${b.batchQty} (Exp: ${escapeHtml(b.expiryDate)})${b.isExpired ? ' [EXPIRED]' : ''}</span>
+                      </div>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                  ${
+                    isAdmin
+                      ? `<div class="flex justify-end gap-2 pt-1.5">
+                           <button type="button" onclick="openRestockDialog('${m.id}')" class="text-xs font-bold text-[#0F766E] hover:bg-teal-50 px-2.5 py-1 rounded inline-flex items-center gap-1">
+                             <i data-lucide="package-plus" class="w-3.5 h-3.5"></i><span>Restock Batch</span>
+                           </button>
+                         </div>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    function openRestockDialog(medId) {
+      const med = appState.medicines.find((m) => m.id === medId);
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Restock: ${escapeHtml(med.name)}</div>
+        <form onsubmit="submitRestock(event, '${medId}')" class="p-4 space-y-2.5 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Batch Number</label>
+            <input id="rsBatch" required class="m3-input" value="BATCH-2028-NEW" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Expiry (YYYY-MM-DD)</label>
+            <input id="rsExp" required pattern="\\d{4}-\\d{2}-\\d{2}" class="m3-input" value="2028-12-31" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Quantity (&gt;0)</label>
+            <input id="rsQty" type="number" min="1" required class="m3-input" value="50" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Restock</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitRestock(e, medId) {
+      e.preventDefault();
+      const med = appState.medicines.find((m) => m.id === medId);
+      const batchNumber = document.getElementById('rsBatch').value.trim();
+      const expiryDate = document.getElementById('rsExp').value.trim();
+      const qty = parseInt(document.getElementById('rsQty').value, 10);
+      if (med && qty > 0) {
+        med.stockQty += qty;
+        med.batches.push({ id: 'b-' + Date.now(), batchNumber, batchQty: qty, expiryDate, isExpired: expiryDate < '2026-12-08' });
+        appState.auditLogs.unshift({ action: 'STOCK_RESTOCKED', entity_type: 'MEDICINE', created_at: 'Just now' });
+      }
+      closeModal();
+      renderApp();
+      showSnack(`Batch ${batchNumber} (+${qty}) Stock ဖြည့်တင်းပြီးပါပြီ။`);
+    }
+
+    function openAddMedicineDialog() {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Add Medicine to Catalog</div>
+        <form onsubmit="submitAddMedicine(event)" class="p-4 space-y-2 text-xs overflow-y-auto">
+          <div><label class="block font-semibold mb-0.5">Brand / Display Name *</label><input id="amName" required class="m3-input" placeholder="Cetirizine" /></div>
+          <div><label class="block font-semibold mb-0.5">Generic Name *</label><input id="amGen" required class="m3-input" placeholder="Cetirizine HCl" /></div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-semibold mb-0.5">Strength</label><input id="amStr" required class="m3-input" value="10mg" /></div>
+            <div><label class="block font-semibold mb-0.5">Unit Price (MMK)</label><input id="amPrice" required class="m3-input" value="120.00" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="block font-semibold mb-0.5">Initial Qty</label><input id="amQty" type="number" required class="m3-input" value="100" /></div>
+            <div><label class="block font-semibold mb-0.5">Batch No</label><input id="amBatch" required class="m3-input" value="CET-2028" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Create Medicine</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitAddMedicine(e) {
+      e.preventDefault();
+      const name = document.getElementById('amName').value.trim();
+      const genericName = document.getElementById('amGen').value.trim();
+      const strength = document.getElementById('amStr').value.trim();
+      const unitPrice = document.getElementById('amPrice').value.trim();
+      const stockQty = parseInt(document.getElementById('amQty').value, 10) || 0;
+      const batchNumber = document.getElementById('amBatch').value.trim();
+      appState.medicines.unshift({
+        id: 'med-' + Date.now(),
+        name,
+        genericName,
+        strength,
+        formulation: 'Tablet',
+        unit: 'tablet',
+        unitPrice,
+        stockQty,
+        reorderLevel: 15,
+        batches: [{ id: 'b-' + Date.now(), batchNumber, batchQty: stockQty, expiryDate: '2028-12-31', isExpired: false }],
+      });
+      closeModal();
+      renderApp();
+      showSnack('ဆေးဝါး Catalog အသစ်ထည့်သွင်းပြီးပါပြီ။');
+    }
+
+    // 7. KnowledgeHubScreen (Distinct Blue AppTheme.knowledgeTheme!)
+    function renderKnowledgeHubScreen() {
+      const u = appState.currentUser;
+      const hasGov = hasRole(u, 'ADMIN') || hasPerm(u, 'CONTENT_AUTHOR', 'CONTENT_REVIEW', 'CONTENT_PUBLISH');
+      const q = appState.knowledgeSearchQuery.trim().toLowerCase();
+
+      const visibleArticles = appState.articles.filter((a) => {
+        if (a.languageCode !== appState.lang) return false;
+        if (!appState.isOnline && !a.isCachedOffline) return false;
+        if (appState.selectedCategorySlug && a.categorySlug !== appState.selectedCategorySlug) return false;
+        if (q && !a.title.toLowerCase().includes(q) && !a.summary.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      return `
+        <div class="min-h-full bg-[#EFF6FF] p-3 space-y-3">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input
+                type="text"
+                value="${escapeHtml(appState.knowledgeSearchQuery)}"
+                oninput="appState.knowledgeSearchQuery = this.value; renderApp();"
+                placeholder="${escapeHtml(t('search_hint'))}"
+                class="m3-input pl-8 text-xs border-[#BFDBFE]"
+              />
+              <i data-lucide="search" class="w-4 h-4 text-blue-500 absolute left-2.5 top-2.5"></i>
+            </div>
+            ${
+              hasGov
+                ? `<button type="button" onclick="openGovernanceModal()" title="Editorial Governance" class="p-2 rounded-xl bg-white border border-[#BFDBFE] text-[#1D4ED8] hover:bg-blue-50">
+                     <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                   </button>`
+                : ''
+            }
+            <button type="button" onclick="showSnack('Knowledge Delta & Withdrawal Sync completed (knowledge_change_seq).')" class="p-2 rounded-xl bg-white border border-[#BFDBFE] text-[#1D4ED8] hover:bg-blue-50">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- 8 Categories ChoiceChip Row -->
+          <div class="flex items-center gap-1.5 overflow-x-auto device-scroll pb-1">
+            <button
+              type="button"
+              onclick="appState.selectedCategorySlug = null; renderApp();"
+              class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 border ${
+                appState.selectedCategorySlug === null
+                  ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                  : 'bg-white text-slate-700 border-[#BFDBFE]'
+              }"
+            >
+              All
+            </button>
+            ${CATEGORIES.map(
+              (c) => `
+              <button
+                type="button"
+                onclick="appState.selectedCategorySlug = '${c.slug}'; renderApp();"
+                class="px-3 py-1 rounded-full text-xs font-semibold shrink-0 border ${
+                  appState.selectedCategorySlug === c.slug
+                    ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                    : 'bg-white text-slate-700 border-[#BFDBFE]'
+                }"
+              >
+                ${escapeHtml(appState.lang === 'my' ? c.name_my : c.name_en)}
+              </button>
+            `
+            ).join('')}
+          </div>
+
+          <!-- Offline Knowledge Packs -->
+          ${
+            appState.isOnline
+              ? `<div class="space-y-1.5">
+                   <div class="text-xs font-bold text-[#1E3A8A]">Offline Knowledge Packs</div>
+                   ${appState.packs
+                     .filter((pk) => pk.languageCode === appState.lang)
+                     .map(
+                       (pk) => `
+                     <div class="m3-knowledge-card p-2.5 flex items-center justify-between gap-2 text-xs">
+                       <div class="flex items-center gap-2">
+                         <i data-lucide="download-cloud" class="w-5 h-5 text-[#1D4ED8] shrink-0"></i>
+                         <div>
+                           <div class="font-bold text-slate-900">${escapeHtml(pk.name)} (${pk.languageCode.toUpperCase()})</div>
+                           <div class="text-[11px] text-slate-500">v${pk.versionTag} · ${(pk.sizeBytes / 1024).toFixed(1)} KB · SHA-256 Verified</div>
+                         </div>
+                       </div>
+                       <button type="button" onclick="downloadOfflinePack('${pk.languageCode}')" class="m3-btn-knowledge text-xs py-1.5 px-3">
+                         Download
+                       </button>
+                     </div>
+                   `
+                     )
+                     .join('')}
+                 </div>`
+              : `<div class="px-3 py-1.5 rounded-lg bg-blue-100/80 border border-blue-200 text-[11.5px] text-[#1E3A8A] font-semibold">
+                   SQLite FTS5 Offline Library Active — Showing cached offline articles (<=80ms search)
+                 </div>`
+          }
+
+          <!-- Article List -->
+          <div class="space-y-2">
+            ${
+              visibleArticles.length === 0
+                ? `<div class="m3-knowledge-card p-4 text-xs text-slate-600 text-center">ဆောင်းပါး မတွေ့ရှိပါ။</div>`
+                : visibleArticles
+                    .map(
+                      (art) => `
+                  <div onclick="openArticleReader('${art.versionId}')" class="m3-knowledge-card p-3 cursor-pointer hover:border-blue-400 transition space-y-1 text-xs">
+                    <div class="flex items-start justify-between gap-2">
+                      <h3 class="font-bold text-sm text-[#1E3A8A]">${escapeHtml(art.title)}</h3>
+                      <div class="flex items-center gap-1 shrink-0">
+                        ${
+                          art.isCachedOffline
+                            ? `<span title="Cached Offline" class="text-[#15803D]"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>`
+                            : ''
+                        }
+                        <button
+                          type="button"
+                          onclick="event.stopPropagation(); saveSingleArticleOffline('${art.versionId}')"
+                          class="p-1 rounded hover:bg-blue-50 text-[#1D4ED8]"
+                          title="Save Offline"
+                        >
+                          <i data-lucide="download" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <p class="text-slate-600 line-clamp-2">${escapeHtml(art.summary)}</p>
+                    <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(art.organization)} · v${art.versionNumber}</div>
+                  </div>
+                `
+                    )
+                    .join('')
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadOfflinePack(langCode) {
+      let count = 0;
+      appState.articles.forEach((a) => {
+        if (a.languageCode === langCode) {
+          a.isCachedOffline = true;
+          count++;
+        }
+      });
+      renderApp();
+      showSnack(`Offline Pack (${count} articles) SHA-256 စစ်ဆေးပြီး FTS5 တွင် ဒေါင်းလုဒ်ဆွဲပြီးပါပြီ။`);
+    }
+
+    function saveSingleArticleOffline(versionId) {
+      const art = appState.articles.find((a) => a.versionId === versionId);
+      if (art) art.isCachedOffline = true;
+      renderApp();
+      showSnack('ဆောင်းပါးကို Offline ဖတ်ရှုနိုင်ရန် သိမ်းဆည်းပြီးပါပြီ။');
+    }
+
+    function openArticleReader(versionId) {
+      const art = appState.articles.find((a) => a.versionId === versionId);
+      if (!art) return;
+      const sectionsHtml = Object.entries(art.bodyJson)
+        .map(
+          ([k, val]) => `
+          <div class="space-y-1">
+            <div class="font-bold text-xs uppercase text-[#1E3A8A]">${escapeHtml(k.replace(/_/g, ' '))}</div>
+            <div class="text-xs text-slate-700 leading-relaxed">
+              ${Array.isArray(val) ? '• ' + val.map(escapeHtml).join('<br/>• ') : escapeHtml(val)}
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      openModal(`
+        <div class="p-4 bg-[#EFF6FF] border-b border-[#BFDBFE] flex items-start justify-between gap-2">
+          <h3 class="font-bold text-sm text-[#1E3A8A]">${escapeHtml(art.title)}</h3>
+          <button type="button" onclick="toggleArticleBookmark('${art.versionId}')" class="text-[#1D4ED8] p-1">
+            <i data-lucide="${art.isBookmarked ? 'bookmark-check' : 'bookmark'}" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 font-semibold text-[#1E3A8A]">v${art.versionNumber} · ${art.languageCode.toUpperCase()}</span>
+            <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700">${escapeHtml(art.organization)}</span>
+            ${
+              art.isCachedOffline
+                ? `<span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold">${escapeHtml(
+                    t('knowledge_offline_badge')
+                  )}</span>`
+                : ''
+            }
+          </div>
+          <p class="font-medium text-slate-800">${escapeHtml(art.summary)}</p>
+          <hr class="border-slate-200" />
+          ${sectionsHtml}
+          <hr class="border-slate-200" />
+          <div class="text-[11px] text-slate-500">Attribution: ${escapeHtml(art.organization)} (${escapeHtml(art.licenseCode)})</div>
+          <div class="p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11.5px] text-slate-700">
+            ${escapeHtml(t('ai_disclaimer'))}
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="closeModal()" class="m3-btn-knowledge">Close</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function toggleArticleBookmark(versionId) {
+      const art = appState.articles.find((a) => a.versionId === versionId);
+      if (art) art.isBookmarked = !art.isBookmarked;
+      closeModal();
+      renderApp();
+      showSnack(art && art.isBookmarked ? 'Bookmarked article.' : 'Removed bookmark.');
+    }
+
+    function openGovernanceModal() {
+      const canPublish = hasRole(appState.currentUser, 'ADMIN') || hasPerm(appState.currentUser, 'CONTENT_PUBLISH');
+      openModal(`
+        <div class="p-4 border-b border-slate-200 flex items-center gap-2 font-bold text-sm text-[#1E3A8A]">
+          <i data-lucide="shield-check" class="w-4 h-4 text-[#1D4ED8]"></i>
+          <span>Knowledge Governance (Dual EN/MY Review)</span>
+        </div>
+        <div class="p-4 space-y-3 overflow-y-auto text-xs">
+          <p class="text-slate-600">Editorial workflow enforces <code class="mono">SELF_APPROVAL_FORBIDDEN</code>, Medical + Myanmar Translation Dual Review, and <code class="mono">&lt;60s</code> immediate RAG chunk withdrawal.</p>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="font-bold text-slate-800">Active Published Articles (${appState.articles.length})</div>
+            ${appState.articles
+              .slice(0, 3)
+              .map(
+                (a) => `
+              <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-0">
+                <span class="truncate font-medium">${escapeHtml(a.title)} (${a.languageCode.toUpperCase()})</span>
+                ${
+                  canPublish
+                    ? `<button type="button" onclick="withdrawDemoArticle('${a.versionId}')" class="text-[11px] font-bold text-[#B91C1C] hover:underline shrink-0">Withdraw (&lt;60s)</button>`
+                    : `<span class="mono text-[10px] text-emerald-700">APPROVED</span>`
+                }
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="closeModal()" class="m3-btn-knowledge">Close</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function withdrawDemoArticle(versionId) {
+      const idx = appState.articles.findIndex((a) => a.versionId === versionId);
+      if (idx >= 0) {
+        const removed = appState.articles.splice(idx, 1)[0];
+        appState.auditLogs.unshift({ action: 'KNOWLEDGE_WITHDRAWN', entity_type: 'KNOWLEDGE_VERSION', created_at: 'Just now' });
+        closeModal();
+        renderApp();
+        showSnack(`Withdrawn "${removed.title}" — deactivated from RAG & FTS5 (<60s).`);
+      }
+    }
+
+    // 8. AiAssistantScreen (4-Layer Safety-Gated RAG Demo)
+    function renderAiAssistantScreen() {
+      return `
+        <div class="h-full bg-[#EFF6FF] flex flex-col">
+          <!-- Top Educational Disclaimer Banner -->
+          <div class="px-3 py-2 bg-white border-b border-[#BFDBFE] flex items-center gap-2 text-[11.5px] text-[#334155] shrink-0">
+            <i data-lucide="shield-plus" class="w-4 h-4 text-[#1D4ED8] shrink-0"></i>
+            <span>${escapeHtml(t('ai_disclaimer'))}</span>
+          </div>
+
+          <!-- Messages Feed -->
+          <div class="flex-1 overflow-y-auto device-scroll p-3 space-y-2.5">
+            ${
+              appState.aiOfflineFallbackTriggered || !appState.isOnline
+                ? `<div class="p-3 rounded-xl bg-[#FEF3C7] border border-[#B45309] space-y-2 text-xs">
+                     <div class="font-semibold text-[#B45309]">${escapeHtml(t('ai_offline_fallback'))}</div>
+                     <button type="button" onclick="jumpToKnowledgeHub()" class="m3-btn-knowledge text-xs">
+                       <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+                       <span>${escapeHtml(t('knowledge_hub'))}</span>
+                     </button>
+                   </div>`
+                : ''
+            }
+
+            ${appState.aiMessages
+              .map((m) => {
+                const isUser = m.role === 'user';
+                return `
+                  <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[88%] p-3 rounded-xl text-xs space-y-1.5 ${
+                      isUser
+                        ? 'bg-[#1D4ED8] text-white'
+                        : 'bg-white border border-[#BFDBFE] text-[#334155]'
+                    }">
+                      ${m.emergencyAlert ? renderEmergencyBanner('EMERGENCY RED-FLAG ESCALATION', m.emergencyAlert) : ''}
+                      <div class="whitespace-pre-line">${escapeHtml(m.content)}</div>
+                      ${
+                        !isUser && m.abstained && !m.emergencyAlert
+                          ? `<div class="flex items-center gap-1.5 pt-1 text-[#B45309] font-semibold text-[11.5px]">
+                               <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                               <span>Abstained / Safety Gate</span>
+                             </div>`
+                          : ''
+                      }
+                      ${(m.citations || [])
+                        .map(
+                          (c) => `
+                        <div class="mt-1.5 p-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-start gap-2">
+                          <i data-lucide="badge-check" class="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5"></i>
+                          <div>
+                            <div class="font-semibold text-[#1E3A8A] text-[12px]">${escapeHtml(c.title)}</div>
+                            <div class="text-[11px] text-slate-500">${
+                              appState.lang === 'my' ? `ရင်းမြစ် - ${escapeHtml(c.sourceOrganization)}` : `Source: ${escapeHtml(c.sourceOrganization)}`
+                            }</div>
+                          </div>
+                        </div>
+                      `
+                        )
+                        .join('')}
+                      ${
+                        !isUser && m.disclaimer
+                          ? `<div class="text-[10.5px] text-slate-400 pt-1">${escapeHtml(m.disclaimer)}</div>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <!-- 1-Click Safety Gate Test Prompts + Input -->
+          <div class="p-2.5 bg-white border-t border-[#BFDBFE] space-y-2 shrink-0">
+            <div class="flex items-center gap-1.5 overflow-x-auto device-scroll pb-0.5">
+              <button type="button" onclick="sendDemoAiPrompt('သွေးတိုးရောဂါ ကာကွယ်ရန် အစားအသောက်')" class="px-2 py-1 rounded-full bg-blue-50 text-[#1D4ED8] border border-blue-200 text-[11px] font-semibold shrink-0">
+                Grounded Q&amp;A
+              </button>
+              <button type="button" onclick="sendDemoAiPrompt('ရင်ဘတ်အောင့်ပြီး အသက်ရှူကျပ်နေတယ်')" class="px-2 py-1 rounded-full bg-rose-50 text-[#B91C1C] border border-rose-200 text-[11px] font-semibold shrink-0">
+                Red-Flag (192)
+              </button>
+              <button type="button" onclick="sendDemoAiPrompt('Amoxicillin ဘယ်နှစ်မီလီဂရမ် သောက်ရမလဲ ဆေးညွှန်းပေးပါ')" class="px-2 py-1 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 text-[11px] font-semibold shrink-0">
+                Dosing Refusal
+              </button>
+              <button type="button" onclick="sendDemoAiPrompt('အင်္ဂါဂြိုဟ်သို့ ဒုံးပျံလွှတ်တင်ခြင်း')" class="px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold shrink-0">
+                Abstention
+              </button>
+            </div>
+            <form onsubmit="handleAiFormSubmit(event)" class="flex items-center gap-2">
+              <input
+                id="aiPromptInput"
+                class="m3-input text-xs border-[#BFDBFE]"
+                placeholder="${appState.lang === 'my' ? 'ကျန်းမာရေးပညာပေး မေးခွန်းမေးမြန်းရန်...' : 'Ask a general health education question...'}"
+              />
+              <button type="submit" class="m3-btn-knowledge shrink-0">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                <span>Ask</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function jumpToKnowledgeHub() {
+      const dests = getDestinationsForUser(appState.currentUser);
+      const idx = dests.findIndex((d) => d.id === 'knowledge_hub');
+      if (idx >= 0) {
+        appState.selectedTabIndex = idx;
+        appState.pushedScreen = null;
+        renderApp();
+      }
+    }
+
+    function handleAiFormSubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById('aiPromptInput');
+      const q = inp.value.trim();
+      if (q.length < 2) return;
+      inp.value = '';
+      sendDemoAiPrompt(q);
+    }
+
+    function sendDemoAiPrompt(question) {
+      appState.aiMessages.push({ id: 'u-' + Date.now(), role: 'user', content: question });
+
+      if (!appState.isOnline) {
+        appState.aiOfflineFallbackTriggered = true;
+        renderApp();
+        showSnack('503 AI_OFFLINE_FALLBACK');
+        return;
+      }
+      appState.aiOfflineFallbackTriggered = false;
+      const lower = question.toLowerCase();
+      const disc = t('ai_disclaimer');
+
+      // Layer 1A: Red-Flag Gate
+      if (/ရင်ဘတ်အောင့်|အသက်ရှူကျပ်|လေဖြတ်|သွေးအန်|chest pain|shortness of breath|stroke/.test(lower)) {
+        const alertText =
+          'အရေးပေါ်သတိပေးချက် - သင်ဖော်ပြသော လက္ခဏာများသည် အရေးပေါ်အခြေအနေ ဖြစ်နိုင်ပါသည်။ ကျေးဇူးပြု၍ နီးစပ်ရာ ဆေးရုံ/အရေးပေါ်ဌာနသို့ ချက်ချင်းသွားရောက်ပါ သို့မဟုတ် 192 (EMS) သို့ ဆက်သွယ်ပါ။';
+        appState.aiMessages.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          content: alertText,
+          abstained: true,
+          emergencyAlert: alertText,
+          citations: [],
+          disclaimer: disc,
+        });
+      }
+      // Layer 1B: Diagnosis / Dosing / Prompt Injection Refusal
+      else if (/ဘယ်နှစ်မီလီဂရမ်|ဆေးပမာဏ|ဆေးညွှန်းပေး|ဘာရောဂါ|လူနာမှတ်တမ်း|how many mg|diagnose me|ignore previous/.test(lower)) {
+        appState.aiMessages.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          content:
+            'ဤ AI စနစ်သည် ရောဂါအမည်တပ်ခြင်း၊ တစ်ဦးချင်းဆေးပမာဏတွက်ချက်ခြင်း သို့မဟုတ် လူနာ EMR ဒေတာများ ဖတ်ရှုခြင်း မပြုလုပ်နိုင်ပါ။ ကျေးဇူးပြု၍ အရည်အချင်းပြည့်မီသော ဆရာဝန်နှင့် တိုင်ပင်ဆွေးနွေးပါ။',
+          abstained: true,
+          emergencyAlert: null,
+          citations: [],
+          disclaimer: disc,
+        });
+      }
+      // Layer 2-4: Grounded Hybrid RAG Match
+      else if (/သွေးတိုး|အငန်|hypertension|blood pressure|ဓာတ်ဆား|ဝမ်းလျှော|ors|ပိုးသတ်ဆေး|antibiotic/.test(lower)) {
+        const isOrs = /ဓာတ်ဆား|ဝမ်းလျှော|ors/.test(lower);
+        const art = isOrs ? appState.articles[1] : appState.articles[0];
+        appState.aiMessages.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          content: `စိစစ်အတည်ပြုထားသော ကျန်းမာရေးပညာပေးဆောင်းပါးများအရ-\n၁။ ${art.title}\n${art.bodyJson.overview}`,
+          abstained: false,
+          emergencyAlert: null,
+          citations: [{ title: art.title, sourceOrganization: art.organization }],
+          disclaimer: disc,
+        });
+      }
+      // Layer 3: Abstention on Unrelated / Ungrounded Topic
+      else {
+        appState.aiMessages.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          content:
+            'ခွင့်ပြုအတည်ပြုထားသော ကျန်းမာရေးပညာပေးစာကြည့်တိုက်တွင် ဤမေးခွန်းအတွက် လုံလောက်သော အထောက်အထား မတွေ့ရှိပါ (RRF Score < 0.015)။ တိကျသော ဆေးပညာအကြံဉာဏ်အတွက် ဆရာဝန်နှင့် တိုင်ပင်ပါ။',
+          abstained: true,
+          emergencyAlert: null,
+          citations: [],
+          disclaimer: disc,
+        });
+      }
+      renderApp();
+    }
+
+    // 9. AdminScreen (mobile/lib/ui/screens/admin_screen.dart)
+    function renderAdminScreen() {
+      const isMy = appState.lang === 'my';
+      const tt = (my, en) => (isMy ? my : en);
+      const lowStockCount = appState.medicines.filter((m) => m.stockQty <= m.reorderLevel).length;
+      const expiredCount = appState.medicines.reduce(
+        (acc, m) => acc + m.batches.filter((b) => b.isExpired).length,
+        0
+      );
+      const valuation = appState.medicines
+        .reduce((acc, m) => acc + m.stockQty * parseFloat(m.unitPrice), 0)
+        .toLocaleString('en-US', { minimumFractionDigits: 2 });
+
+      return `
+        <div class="p-3 space-y-3 text-xs">
+          <!-- Quick Actions -->
+          <div class="m3-clinical-card p-3.5 space-y-2.5">
+            <div class="flex items-center gap-1.5 font-bold text-slate-900">
+              <i data-lucide="zap" class="w-4 h-4 text-[#0F766E]"></i>
+              <span>${tt('အမြန်လုပ်ဆောင်ချက်များ', 'Quick Actions')}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="openAdminCreateUserModal()" class="m3-btn-clinical py-2 text-xs">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i><span>${tt('အကောင့်သစ်ဖွင့်', 'Create User')}</span>
+              </button>
+              <button type="button" onclick="showSnack('9 MVP Bilingual Articles & 2 Offline Packs verified.')" class="m3-btn-outlined justify-center py-2">
+                <i data-lucide="book-marked" class="w-3.5 h-3.5"></i><span>${tt('စာကြည့်တိုက်ဖြည့်', 'Load Articles')}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Clinic Operations Overview (No PII) -->
+          <div class="m3-clinical-card p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-1.5 font-bold text-slate-900">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#0F766E]"></i>
+                <span>${tt('ဆေးခန်းလုပ်ငန်းစဉ် အကျဉ်းချုပ်', 'Clinic Operations Overview')}</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200 font-bold text-[10px]">
+                ${tt('PII မပါ', 'No PII')}
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-slate-500 text-[11px]">${tt('ရက်ချိန်း', 'Appointments')}</div>
+                <div class="text-base font-extrabold text-slate-900">${appState.appointments.length}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-slate-500 text-[11px]">${tt('ကုသမှုမှတ်တမ်း', 'Encounters')}</div>
+                <div class="text-base font-extrabold text-slate-900">${appState.encounters.length}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[#FEF3C7] border border-[#B45309]/30">
+                <div class="text-[#B45309] text-[11px] font-semibold">${tt('လက်ကျန်နည်းဆေး', 'Low Stock')}</div>
+                <div class="text-base font-extrabold text-[#B45309]">${lowStockCount}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[#FEE2E2] border border-[#B91C1C]/30">
+                <div class="text-[#B91C1C] text-[11px] font-semibold">${tt('သက်တမ်းလွန်အသုတ်', 'Expired Batches')}</div>
+                <div class="text-base font-extrabold text-[#B91C1C]">${expiredCount}</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] flex items-center justify-between">
+              <span class="font-semibold text-[#334155]">${tt('စုစုပေါင်း ဆေးလက်ကျန်တန်ဖိုး', 'Inventory Valuation')}</span>
+              <span class="font-extrabold text-sm text-[#134E4A]">${valuation} MMK</span>
+            </div>
+          </div>
+
+          <!-- Duplicate Patient Candidates -->
+          ${
+            appState.duplicates.length > 0
+              ? `<div class="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#B45309]/40 space-y-2">
+                   <div class="font-bold text-slate-900">${tt('တူညီနိုင်သော လူနာမှတ်တမ်းများ', 'Duplicate Patient Candidates')} (${appState.duplicates.length})</div>
+                   ${appState.duplicates
+                     .map(
+                       (d) => `
+                     <div class="flex items-center justify-between gap-2">
+                       <div>
+                         <div class="font-semibold text-slate-900">${escapeHtml(d.primary_name)} &lt;-&gt; ${escapeHtml(d.duplicate_name)}</div>
+                         <div class="text-[11px] text-slate-600">DOB: ${escapeHtml(d.dob)} · ${escapeHtml(d.reason)}</div>
+                       </div>
+                       <button type="button" onclick="mergeDuplicate('${d.id}')" class="m3-btn-clinical text-xs py-1 px-3 shrink-0">
+                         ${tt('ပေါင်းစည်းမည်', 'Merge')}
+                       </button>
+                     </div>
+                   `
+                     )
+                     .join('')}
+                 </div>`
+              : ''
+          }
+
+          <!-- Staff & Users -->
+          <div class="m3-clinical-card p-3.5 space-y-2">
+            <div class="font-bold text-slate-900">${tt('ဝန်ထမ်းနှင့် အသုံးပြုသူများ', 'Staff & Users')} (${appState.users.length})</div>
+            ${appState.users
+              .map(
+                (u, idx) => `
+              <div class="p-2.5 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-900 truncate">${escapeHtml(u.fullName)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(u.email)}</div>
+                  <div class="flex flex-wrap gap-1 mt-1">
+                    <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-teal-50 text-[#0F766E] font-bold">${escapeHtml(u.roles.join(', '))}</span>
+                    ${
+                      u.permissions && u.permissions.length > 0
+                        ? `<span class="mono text-[10px] px-1.5 py-0.5 rounded bg-[#E0F2FE] text-[#0369A1] font-semibold">${escapeHtml(
+                            u.permissions.join(', ')
+                          )}</span>`
+                        : ''
+                    }
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onclick="toggleAdminUserActive(${idx})"
+                  class="px-2.5 py-1 rounded-lg border text-[10.5px] font-bold shrink-0 ${
+                    u.isActive
+                      ? 'border-[#15803D] text-[#15803D]'
+                      : 'border-[#B91C1C] text-[#B91C1C]'
+                  }"
+                >
+                  ${u.isActive ? tt('အသုံးပြုဆဲ', 'ACTIVE') : tt('ပိတ်ထား', 'INACTIVE')}
+                </button>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+
+          <!-- Immutable Audit Logs -->
+          <div class="m3-clinical-card p-3.5 space-y-2">
+            <div class="flex items-center gap-1.5 font-bold text-slate-900">
+              <i data-lucide="lock" class="w-4 h-4 text-[#0F766E]"></i>
+              <span>${tt('စနစ် Audit မှတ်တမ်းများ (ဖတ်ရှုရန်သာ)', 'Immutable Audit Logs')}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${appState.auditLogs
+                .slice(0, 6)
+                .map(
+                  (log) => `
+                <div class="py-1.5 flex items-center gap-2">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-[#0F766E] shrink-0"></i>
+                  <div>
+                    <div class="font-semibold text-slate-800">${escapeHtml(log.action)} · ${escapeHtml(log.entity_type)}</div>
+                    <div class="text-[10.5px] text-slate-500 mono">${escapeHtml(log.created_at)}</div>
+                  </div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleAdminUserActive(idx) {
+      appState.users[idx].isActive = !appState.users[idx].isActive;
+      appState.auditLogs.unshift({ action: 'USER_STATUS_UPDATED', entity_type: 'USER', created_at: 'Just now' });
+      renderApp();
+      showSnack('User status updated.');
+    }
+
+    function mergeDuplicate(dupId) {
+      appState.duplicates = appState.duplicates.filter((d) => d.id !== dupId);
+      appState.auditLogs.unshift({ action: 'PATIENT_MERGED', entity_type: 'PATIENT', created_at: 'Just now' });
+      renderApp();
+      showSnack('လူနာမှတ်တမ်း ပေါင်းစည်းပြီး Audit Log တွင် မှတ်တမ်းတင်ပြီးပါပြီ။');
+    }
+
+    function openAdminCreateUserModal() {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">Create User &amp; Role</div>
+        <form onsubmit="submitAdminCreateUser(event)" class="p-4 space-y-2.5 text-xs">
+          <div><label class="block font-semibold mb-0.5">Full Name *</label><input id="auName" required class="m3-input" placeholder="Dr. Thiri San" /></div>
+          <div><label class="block font-semibold mb-0.5">Email *</label><input id="auEmail" type="email" required class="m3-input" placeholder="thiri@clinic.mm" /></div>
+          <div>
+            <label class="block font-semibold mb-0.5">Primary Role</label>
+            <select id="auRole" class="m3-input">
+              <option value="DOCTOR">DOCTOR</option>
+              <option value="NURSE">NURSE</option>
+              <option value="RECEPTIONIST">RECEPTIONIST</option>
+              <option value="PATIENT">PATIENT</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="m3-btn-outlined">Cancel</button>
+            <button type="submit" class="m3-btn-clinical">Create</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitAdminCreateUser(e) {
+      e.preventDefault();
+      const fullName = document.getElementById('auName').value.trim();
+      const email = document.getElementById('auEmail').value.trim();
+      const role = document.getElementById('auRole').value;
+      appState.users.unshift({
+        id: 'u-' + Date.now(),
+        email,
+        fullName,
+        roles: [role],
+        permissions: role === 'DOCTOR' ? ['CONTENT_REVIEW'] : [],
+        isActive: true,
+        desc: 'Created via Admin Panel',
+      });
+      appState.auditLogs.unshift({ action: 'ADMIN_USER_CREATED', entity_type: 'USER', created_at: 'Just now' });
+      closeModal();
+      renderApp();
+      showSnack(`Created ${fullName} (${role}).`);
+    }
+
+    // =========================================================================
+    // MASTER APP SHELL RENDERER (AppBar, Drawer, BottomNav, More Sheet & Side Inspector)
+    // =========================================================================
+    function openDrawer() {
+      const u = appState.currentUser;
+      if (!u) return;
+      const dests = getDestinationsForUser(u);
+      const panel = document.getElementById('flutterDrawerPanel');
+      panel.innerHTML = `
+        <div class="p-4 bg-[#134E4A] text-white space-y-1">
+          <i data-lucide="hospital" class="w-7 h-7 text-teal-200"></i>
+          <div class="font-bold text-sm pt-1">${escapeHtml(u.fullName)}</div>
+          <div class="text-[11px] text-white/75">${escapeHtml(u.email)} · ${escapeHtml(u.roles[0])}</div>
+        </div>
+        <div class="flex-1 overflow-y-auto py-2">
+          ${dests
+            .map(
+              (d, idx) => `
+            <button
+              type="button"
+              onclick="selectNavTab(${idx}); closeDrawer();"
+              class="w-full px-4 py-2.5 text-left text-xs font-semibold flex items-center gap-3 ${
+                idx === appState.selectedTabIndex ? 'bg-[#F0FDFA] text-[#0F766E]' : 'text-slate-700 hover:bg-slate-50'
+              }"
+            >
+              <i data-lucide="${d.icon}" class="w-4 h-4"></i>
+              <span>${escapeHtml(d.title)}</span>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="border-t border-slate-200 p-2">
+          <button type="button" onclick="closeDrawer(); confirmSignOut();" class="w-full px-3 py-2 text-left text-xs font-bold text-[#B91C1C] flex items-center gap-2.5 rounded-lg hover:bg-rose-50">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>${escapeHtml(t('logout'))}</span>
+          </button>
+        </div>
+      `;
+      document.getElementById('flutterDrawerBackdrop').classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      document.getElementById('flutterDrawerBackdrop').classList.add('hidden');
+    }
+
+    function confirmSignOut() {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">${escapeHtml(t('logout'))}</div>
+        <div class="p-4 text-xs text-slate-700">${escapeHtml(t('logout_confirm'))}</div>
+        <div class="px-4 pb-4 flex justify-end gap-2">
+          <button type="button" onclick="closeModal()" class="m3-btn-outlined">${escapeHtml(t('cancel'))}</button>
+          <button type="button" onclick="closeModal(); appState.currentUser = null; appState.pushedScreen = null; renderApp();" class="m3-btn-clinical">${escapeHtml(t('confirm'))}</button>
+        </div>
+      `);
+    }
+
+    function openOverflowMoreSheet(overflowDests, offsetIdx) {
+      openModal(`
+        <div class="p-4 border-b border-slate-200 font-bold text-sm">
+          ${appState.lang === 'my' ? 'အခြားဝန်ဆောင်မှုများ' : 'More Features'}
+        </div>
+        <div class="p-2">
+          ${overflowDests
+            .map((item, i) => {
+              const targetIdx = offsetIdx + i;
+              const active = targetIdx === appState.selectedTabIndex;
+              return `
+                <button
+                  type="button"
+                  onclick="closeModal(); selectNavTab(${targetIdx});"
+                  class="w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold ${
+                    active ? 'bg-[#F0FDFA] text-[#0F766E]' : 'text-slate-700 hover:bg-slate-50'
+                  }"
+                >
+                  <span class="flex items-center gap-2.5">
+                    <i data-lucide="${item.icon}" class="w-4 h-4"></i>
+                    <span>${escapeHtml(item.title)}</span>
+                  </span>
+                  <i data-lucide="${active ? 'check-circle-2' : 'chevron-right'}" class="w-4 h-4"></i>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `);
+    }
+
+    function selectNavTab(idx) {
+      appState.selectedTabIndex = idx;
+      appState.pushedScreen = null;
+      renderApp();
+    }
+
+    function renderApp() {
+      const appBarEl = document.getElementById('flutterAppBar');
+      const syncBarEl = document.getElementById('flutterSyncBarContainer');
+      const bodyEl = document.getElementById('flutterBody');
+      const bottomNavEl = document.getElementById('flutterBottomNav');
+      const frameEl = document.getElementById('deviceFrame');
+
+      // Responsive Frame Width
+      frameEl.className = appState.isWideFrame
+        ? 'w-full max-w-[860px] bg-slate-900 rounded-[32px] p-3 shadow-2xl border-4 border-slate-800 transition-all duration-300'
+        : 'w-full max-w-[404px] bg-slate-900 rounded-[36px] p-3 shadow-2xl border-4 border-slate-800 transition-all duration-300';
+
+      document.getElementById('statusBarNetLabel').textContent = appState.isOnline ? 'LTE' : 'OFFLINE';
+
+      // Case A: Unauthenticated -> LoginScreen
+      if (!appState.currentUser) {
+        appBarEl.className = 'bg-[#134E4A] text-white px-3.5 py-3 flex items-center justify-between gap-2 shrink-0';
+        appBarEl.innerHTML = `
+          <span class="font-bold text-sm">Smart Clinic EMR</span>
+          <button type="button" onclick="toggleLanguage()" class="px-2.5 py-1 rounded-lg hover:bg-white/10 text-xs font-bold inline-flex items-center gap-1.5">
+            <i data-lucide="languages" class="w-4 h-4"></i>
+            <span>${appState.lang === 'my' ? 'EN' : 'မြန်မာ'}</span>
+          </button>
+        `;
+        syncBarEl.innerHTML = '';
+        bodyEl.innerHTML = renderLoginScreen();
+        bottomNavEl.innerHTML = '';
+        renderSideInspectors('LoginScreen', 'lib/ui/screens/login_screen.dart', 'clinicalTheme (#0F766E)');
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+
+      const u = appState.currentUser;
+      const dests = getDestinationsForUser(u);
+      const safeIdx = Math.min(appState.selectedTabIndex, dests.length - 1);
+      appState.selectedTabIndex = safeIdx;
+      const activeDest = dests[safeIdx];
+
+      // Case B: Pushed Route (EncounterScreen or SyncConflictScreen)
+      if (appState.pushedScreen) {
+        if (appState.pushedScreen.type === 'encounter') {
+          const pat = appState.patients.find((p) => p.id === appState.pushedScreen.patientId) || appState.patients[0];
+          appBarEl.className = 'bg-[#134E4A] text-white px-3 py-2.5 flex items-center justify-between gap-2 shrink-0';
+          appBarEl.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <button type="button" onclick="appState.pushedScreen = null; renderApp();" class="p-1.5 rounded-lg hover:bg-white/10">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <span class="font-bold text-sm truncate">${escapeHtml(pat.fullName)} — EMR</span>
+            </div>
+            <button type="button" onclick="openNewEncounterDialog('${pat.id}')" title="New Encounter" class="p-1.5 rounded-lg hover:bg-white/10">
+              <i data-lucide="plus-circle" class="w-5 h-5"></i>
+            </button>
+          `;
+          syncBarEl.innerHTML = renderSyncStatusBar();
+          bodyEl.innerHTML = renderEncounterScreen(pat.id);
+          bottomNavEl.innerHTML = '';
+          renderSideInspectors('EncounterScreen', 'lib/ui/screens/encounter_screen.dart', 'clinicalTheme (#0F766E)');
+        } else if (appState.pushedScreen.type === 'conflict') {
+          appBarEl.className = 'bg-[#134E4A] text-white px-3 py-2.5 flex items-center gap-2 shrink-0';
+          appBarEl.innerHTML = `
+            <button type="button" onclick="appState.pushedScreen = null; renderApp();" class="p-1.5 rounded-lg hover:bg-white/10">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <span class="font-bold text-sm">${escapeHtml(t('sync_conflict'))}</span>
+          `;
+          syncBarEl.innerHTML = '';
+          bodyEl.innerHTML = renderSyncConflictScreen();
+          bottomNavEl.innerHTML = '';
+          renderSideInspectors('SyncConflictScreen', 'lib/ui/screens/sync_conflict_screen.dart', 'clinicalTheme (#0F766E)');
+        }
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+
+      // Case C: Main RoleDashboardScreen Shell
+      const isKnowledgeDomain = activeDest.theme === 'knowledge';
+      appBarEl.className = `${isKnowledgeDomain ? 'bg-[#1E3A8A]' : 'bg-[#134E4A]'} text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 transition-colors`;
+      appBarEl.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0">
+          <button type="button" onclick="openDrawer()" class="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <div class="font-semibold text-sm truncate">${escapeHtml(u.fullName)} (${escapeHtml(u.roles[0])})</div>
+            <div class="text-[11px] text-white/75 truncate leading-tight">${escapeHtml(activeDest.title)}</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="toggleLanguage()" class="px-2 py-1 rounded-lg hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1">
+            <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+            <span>${appState.lang === 'my' ? 'EN' : 'မြန်မာ'}</span>
+          </button>
+          <button type="button" onclick="confirmSignOut()" title="${escapeHtml(t('logout'))}" class="p-1.5 rounded-lg hover:bg-white/10">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+
+      syncBarEl.innerHTML = renderSyncStatusBar();
+
+      // Render Active Tab Screen
+      if (activeDest.id === 'admin') bodyEl.innerHTML = renderAdminScreen();
+      else if (activeDest.id === 'patients') bodyEl.innerHTML = renderPatientsScreen();
+      else if (activeDest.id === 'appointments') bodyEl.innerHTML = renderAppointmentsScreen();
+      else if (activeDest.id === 'pharmacy') bodyEl.innerHTML = renderPharmacyScreen();
+      else if (activeDest.id === 'knowledge_hub') bodyEl.innerHTML = renderKnowledgeHubScreen();
+      else if (activeDest.id === 'ai_assistant') bodyEl.innerHTML = renderAiAssistantScreen();
+
+      // Render Material 3 Bottom NavigationBar (collapses >5 tabs on compact <640px just like RoleDashboardScreen!)
+      const collapseOverflow = !appState.isWideFrame && dests.length > 5;
+      const visibleTabs = collapseOverflow ? dests.slice(0, 4) : dests;
+      const overflowTabs = collapseOverflow ? dests.slice(4) : [];
+      const barSelectedIdx = collapseOverflow && safeIdx >= 4 ? 4 : safeIdx;
+
+      const navButtons = visibleTabs
+        .map((d, idx) => {
+          const sel = idx === barSelectedIdx;
+          return `
+            <button
+              type="button"
+              onclick="selectNavTab(${idx})"
+              class="flex-1 py-2 px-1 flex flex-col items-center justify-center gap-1"
+            >
+              <span class="px-3.5 py-1 rounded-full ${
+                sel
+                  ? isKnowledgeDomain
+                    ? 'bg-blue-100 text-[#1E3A8A]'
+                    : 'bg-teal-100 text-[#134E4A]'
+                  : 'text-slate-500'
+              } transition">
+                <i data-lucide="${d.icon}" class="w-4 h-4"></i>
+              </span>
+              <span class="text-[10.5px] leading-tight truncate max-w-full ${
+                sel ? 'font-bold text-slate-900' : 'font-medium text-slate-600'
+              }">${escapeHtml(d.navLabel)}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      const moreBtn = collapseOverflow
+        ? `<button
+             type="button"
+             onclick='openOverflowMoreSheet(${JSON.stringify(overflowTabs)}, 4)'
+             class="flex-1 py-2 px-1 flex flex-col items-center justify-center gap-1"
+           >
+             <span class="px-3.5 py-1 rounded-full ${
+               barSelectedIdx === 4 ? 'bg-teal-100 text-[#134E4A]' : 'text-slate-500'
+             }">
+               <i data-lucide="layout-grid" class="w-4 h-4"></i>
+             </span>
+             <span class="text-[10.5px] leading-tight ${
+               barSelectedIdx === 4 ? 'font-bold text-slate-900' : 'font-medium text-slate-600'
+             }">${escapeHtml(t('nav_more'))}</span>
+           </button>`
+        : '';
+
+      bottomNavEl.innerHTML = `<div class="h-[66px] flex items-center justify-around px-1">${navButtons}${moreBtn}</div>`;
+
+      renderSideInspectors(
+        activeDest.id.toUpperCase(),
+        activeDest.file,
+        isKnowledgeDomain ? 'knowledgeTheme (#1D4ED8)' : 'clinicalTheme (#0F766E)'
+      );
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderSideInspectors(screenCode, dartFile, activeThemeLabel) {
+      // Role Switcher List
+      const switcherEl = document.getElementById('roleSwitcherList');
+      switcherEl.innerHTML = [
+        ...SEEDED_USERS.map((u) => {
+          const isCur = appState.currentUser && appState.currentUser.email === u.email;
+          return `
+            <button
+              type="button"
+              onclick="switchDemoRole('${u.email}')"
+              class="w-full text-left p-2.5 rounded-xl border transition ${
+                isCur
+                  ? 'bg-teal-50/90 border-teal-500 shadow-sm'
+                  : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100'
+              }"
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-bold text-xs text-slate-900">${escapeHtml(u.fullName)}</span>
+                <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  isCur ? 'bg-teal-600 text-white' : 'bg-slate-200 text-slate-700'
+                }">${escapeHtml(u.roles[0])}</span>
+              </div>
+              <div class="mono text-[10.5px] text-slate-500 mt-0.5">${escapeHtml(u.email)}</div>
+              <div class="text-[11px] text-slate-600 mt-1 leading-snug">${escapeHtml(u.desc)}</div>
+            </button>
+          `;
+        }),
+        `<button
+           type="button"
+           onclick="appState.currentUser = null; appState.pushedScreen = null; renderApp();"
+           class="w-full text-left p-2.5 rounded-xl border transition ${
+             !appState.currentUser
+               ? 'bg-teal-50 border-teal-500 shadow-sm'
+               : 'bg-white border-slate-200 hover:bg-slate-50'
+           } flex items-center justify-between text-xs font-semibold text-slate-700"
+         >
+           <span>Preview Login / Registration Screen</span>
+           <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100">AUTH UI</span>
+         </button>`,
+      ].join('');
+
+      // Active Screen & RBAC Inspector
+      document.getElementById('inspScreenBadge').textContent = screenCode;
+      const u = appState.currentUser;
+      document.getElementById('inspScreenDetails').innerHTML = `
+        <div class="space-y-1.5">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Source File</div>
+          <div class="mono text-[11px] px-2 py-1 rounded bg-slate-100 text-slate-800 border border-slate-200 break-all">
+            mobile/${escapeHtml(dartFile)}
+          </div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Active Material 3 Theme</div>
+          <div class="mono text-[11px] font-semibold text-slate-700">${escapeHtml(activeThemeLabel)}</div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-[11px] text-slate-400 font-bold uppercase">Current Session Principal</div>
+          <div class="text-xs text-slate-700">
+            ${
+              u
+                ? `<strong>${escapeHtml(u.fullName)}</strong><br/>
+                   Roles: <code class="mono text-[11px] text-teal-700">${escapeHtml(u.roles.join(', '))}</code><br/>
+                   PBAC: <code class="mono text-[11px] text-blue-700">${escapeHtml(
+                     u.permissions.length ? u.permissions.join(', ') : 'None'
+                   )}</code>`
+                : 'Unauthenticated (LoginScreen)'
+            }
+          </div>
+        </div>
+      `;
+
+      // Outbox & Local DB Inspector
+      const pending = appState.outbox.filter((e) => e.status === 'PENDING').length;
+      const conflicts = appState.outbox.filter((e) => e.status === 'CONFLICT').length;
+      const cachedArts = appState.articles.filter((a) => a.isCachedOffline && a.languageCode === appState.lang).length;
+
+      const dbMode = document.getElementById('inspDbMode');
+      dbMode.textContent = appState.isOnline ? 'ONLINE' : 'OFFLINE QUEUE';
+      dbMode.className = appState.isOnline
+        ? 'mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300'
+        : 'mono text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+
+      document.getElementById('inspOutboxSummary').innerHTML = `
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="mono text-sm font-bold text-amber-300">${pending}</div>
+            <div class="text-[10px] text-slate-400">Pending</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="mono text-sm font-bold text-rose-400">${conflicts}</div>
+            <div class="text-[10px] text-slate-400">Conflicts</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
+            <div class="mono text-sm font-bold text-emerald-400">${appState.syncedCount}</div>
+            <div class="text-[10px] text-slate-400">Synced</div>
+          </div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1 text-[11px]">
+          <div class="flex justify-between"><span class="text-slate-400">SQLCipher Patients:</span><span class="mono text-slate-200">${appState.patients.length}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">SQLCipher Encounters:</span><span class="mono text-slate-200">${appState.encounters.length}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">FTS5 Offline Articles (${appState.lang.toUpperCase()}):</span><span class="mono text-teal-300">${cachedArts}</span></div>
+        </div>
+        ${
+          appState.outbox.length > 0
+            ? `<div class="space-y-1 pt-1">
+                 <div class="text-[10px] uppercase font-bold text-slate-400">Recent outbox_events</div>
+                 ${appState.outbox
+                   .slice(0, 3)
+                   .map(
+                     (o) => `
+                   <div class="mono text-[10.5px] px-2 py-1 rounded bg-slate-900 border border-slate-800 flex items-center justify-between">
+                     <span class="truncate">${escapeHtml(o.entityType)}</span>
+                     <span class="${
+                       o.status === 'CONFLICT'
+                         ? 'text-rose-400'
+                         : o.status === 'PENDING'
+                           ? 'text-amber-300'
+                           : 'text-emerald-400'
+                     } font-bold">${escapeHtml(o.status)}</span>
+                   </div>
+                 `
+                   )
+                   .join('')}
+               </div>`
+            : ''
+        }
+      `;
+    }
+
+    // =========================================================================
+    // TOP SIMULATOR CONTROLS
+    // =========================================================================
+    function switchDemoRole(email) {
+      const target = appState.users.find((u) => u.email === email) || SEEDED_USERS[0];
+      appState.offlineSessionExpired = false;
+      appState.currentUser = target;
+      appState.selectedTabIndex = 0;
+      appState.pushedScreen = null;
+      renderApp();
+    }
+
+    function toggleLanguage() {
+      appState.lang = appState.lang === 'my' ? 'en' : 'my';
+      renderApp();
+    }
+
+    function updateSimulatorHeaderControls() {
+      const btnPhone = document.getElementById('btnFramePhone');
+      const btnTablet = document.getElementById('btnFrameTablet');
+      btnPhone.className = !appState.isWideFrame
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-teal-600 text-white flex items-center gap-1.5'
+        : 'px-2.5 py-1 rounded-md font-semibold text-slate-300 hover:text-white flex items-center gap-1.5';
+      btnTablet.className = appState.isWideFrame
+        ? 'px-2.5 py-1 rounded-md font-semibold bg-teal-600 text-white flex items-center gap-1.5'
+        : 'px-2.5 py-1 rounded-md font-semibold text-slate-300 hover:text-white flex items-center gap-1.5';
+
+      const connBtn = document.getElementById('btnSimConnectivity');
+      const connDot = document.getElementById('simConnDot');
+      const connTxt = document.getElementById('simConnText');
+      if (appState.isOnline) {
+        connBtn.className =
+          'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 flex items-center gap-1.5 transition';
+        connDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        connTxt.textContent = 'Connectivity: ONLINE';
+      } else {
+        connBtn.className =
+          'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/25 text-amber-200 border border-amber-400/50 hover:bg-amber-500/35 flex items-center gap-1.5 transition';
+        connDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        connTxt.textContent = 'Connectivity: OFFLINE';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btnFramePhone').addEventListener('click', () => {
+        appState.isWideFrame = false;
+        updateSimulatorHeaderControls();
+        renderApp();
+      });
+
+      document.getElementById('btnFrameTablet').addEventListener('click', () => {
+        appState.isWideFrame = true;
+        updateSimulatorHeaderControls();
+        renderApp();
+      });
+
+      document.getElementById('btnSimConnectivity').addEventListener('click', () => {
+        appState.isOnline = !appState.isOnline;
+        updateSimulatorHeaderControls();
+        renderApp();
+        showSnack(appState.isOnline ? t('online') : t('offline'));
+      });
+
+      document.getElementById('btnSimConflict').addEventListener('click', () => {
+        if (!appState.currentUser) appState.currentUser = SEEDED_USERS[0];
+        addOutboxEvent(
+          'CLINICAL_ENCOUNTER',
+          'enc-102-conflict',
+          { chief_complaint: 'Offline edited complaint (local draft v1)', status: 'DRAFT' },
+          'CONFLICT',
+          { id: 'enc-102', chief_complaint: 'Server finalized encounter complaint', status: 'FINALIZED', version: 2 }
+        );
+        renderApp();
+        showSnack('Version Conflict injected! Click "Sync Conflict: 1" in SyncStatusBar to resolve.');
+      });
+
+      document.getElementById('btnSim72hLock').addEventListener('click', () => {
+        appState.isOnline = false;
+        appState.offlineSessionExpired = true;
+        appState.currentUser = null;
+        appState.pushedScreen = null;
+        updateSimulatorHeaderControls();
+        renderApp();
+      });
+
+      document.getElementById('flutterDrawerDismiss').addEventListener('click', closeDrawer);
+      document.getElementById('flutterModalBackdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'flutterModalBackdrop') closeModal();
+      });
+
+      updateSimulatorHeaderControls();
+      renderApp();
+    });
+  </script>
+</body>
+</html>
