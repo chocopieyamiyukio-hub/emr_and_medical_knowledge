@@ -16,6 +16,8 @@ import '../../logic/sync/sync_bloc.dart';
 import '../../logic/sync/sync_event.dart';
 import '../../models/patient_model.dart';
 import '../../models/user_model.dart';
+import '../../repositories/patient_repository.dart';
+import '../../services/dio_client_service.dart';
 import '../widgets/allergy_banner.dart';
 import 'encounter_screen.dart';
 
@@ -156,6 +158,93 @@ class _PatientsScreenState extends State<PatientsScreen> {
               allergies: allergies,
             ),
           );
+    }
+  }
+
+  Future<void> _openLinkUserDialog(PatientModel patient) async {
+    final my = widget.lang == 'my';
+    final formKey = GlobalKey<FormState>();
+    final emailCtrl = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(my ? 'လူနာအကောင့် ချိတ်ဆက်ရန်' : 'Link Patient Account'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${patient.fullName} (${patient.clinicPatientNo})',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: my ? 'လူနာ၏ Portal Email' : 'Patient Portal Email',
+                  hintText: 'patient@clinic.mm',
+                  prefixIcon: const Icon(Icons.email_outlined),
+                ),
+                validator: (v) => (v == null || !v.trim().contains('@'))
+                    ? (my ? 'မှန်ကန်သော Email ထည့်သွင်းပါ' : 'Enter a valid email')
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppStrings.t(widget.lang, 'cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: Text(my ? 'ချိတ်ဆက်မည်' : 'Link'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final repo = context.read<PatientRepository>();
+    try {
+      await repo.linkPatientUser(
+        patientId: patient.id,
+        email: emailCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      context.read<PatientBloc>().add(PatientsSearched(query: _searchCtrl.text));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            my
+                ? 'လူနာအကောင့် ချိတ်ဆက်ပြီးပါပြီ'
+                : 'Patient portal account linked successfully',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.dangerRed,
+          content: Text(e.message),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.dangerRed,
+          content: Text(e.toString()),
+        ),
+      );
     }
   }
 
@@ -419,26 +508,44 @@ class _PatientsScreenState extends State<PatientsScreen> {
                                 ],
                               ),
                               Text('${p.clinicPatientNo} · ${p.gender} · DOB: ${p.dob} · ${p.phone}'),
-                              if (canOpenEmr)
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton.icon(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => EncounterScreen(
-                                            patient: p,
-                                            currentUser: widget.currentUser,
-                                            lang: widget.lang,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.medical_information),
-                                    label: Text(AppStrings.t(widget.lang, 'encounters')),
+                              Wrap(
+                                alignment: WrapAlignment.end,
+                                spacing: 8,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => _openLinkUserDialog(p),
+                                    icon: Icon(
+                                      p.userId != null ? Icons.link : Icons.person_add_alt_1,
+                                      size: 18,
+                                      color: p.userId != null
+                                          ? AppColors.clinicalPrimary
+                                          : null,
+                                    ),
+                                    label: Text(
+                                      p.userId != null
+                                          ? (widget.lang == 'my' ? 'ချိတ်ဆက်ပြီး (ပြင်ရန်)' : 'Linked (Change)')
+                                          : (widget.lang == 'my' ? 'အကောင့်ချိတ်မည်' : 'Link Account'),
+                                    ),
                                   ),
-                                ),
+                                  if (canOpenEmr)
+                                    TextButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => EncounterScreen(
+                                              patient: p,
+                                              currentUser: widget.currentUser,
+                                              lang: widget.lang,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.medical_information),
+                                      label: Text(AppStrings.t(widget.lang, 'encounters')),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         ),

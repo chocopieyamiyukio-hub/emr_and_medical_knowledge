@@ -6,10 +6,12 @@ import '../../constants/app_strings.dart';
 import '../../logic/auth/auth_bloc.dart';
 import '../../logic/auth/auth_event.dart';
 import '../../models/user_model.dart';
+import '../../services/face_capture_service.dart';
 import '../widgets/sync_status_bar.dart';
 import 'admin_screen.dart';
 import 'ai_assistant_screen.dart';
 import 'appointments_screen.dart';
+import 'face_enrollment_screen.dart';
 import 'knowledge_hub_screen.dart';
 import 'patients_screen.dart';
 import 'pharmacy_screen.dart';
@@ -296,6 +298,23 @@ class _RoleDashboardScreenState extends State<RoleDashboardScreen> {
                 ),
               ),
               const Divider(height: 1),
+              if (isFaceAuthPlatformSupported())
+                ListTile(
+                  leading: const Icon(Icons.face_retouching_natural),
+                  title: Text(
+                    widget.lang == 'my'
+                        ? 'Face Login မှတ်ပုံတင်ရန်'
+                        : 'Face Login Setup',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => FaceEnrollmentScreen(lang: widget.lang),
+                      ),
+                    );
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.logout, color: AppColors.dangerRed),
                 title: Text(

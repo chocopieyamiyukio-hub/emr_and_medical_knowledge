@@ -16,6 +16,13 @@ from app.models.encounter_model import (
     TreatmentPlan,
     VitalSign,
 )
+from app.models.face_model import (
+    BiometricConsent,
+    FaceAuthAttempt,
+    FaceChallenge,
+    FaceEnrollment,
+    FaceTemplate,
+)
 from app.models.inventory_model import (
     ControlledDrugRegisterEntry,
     GoodsReceipt,
@@ -84,6 +91,7 @@ __all__ = [
     "AISafetyEvent",
     "Appointment",
     "AuditLog",
+    "BiometricConsent",
     "ClinicSetting",
     "ClinicalAmendment",
     "ClinicalEncounter",
@@ -92,6 +100,10 @@ __all__ = [
     "DeviceSyncCursor",
     "Diagnosis",
     "DispensingRecord",
+    "FaceAuthAttempt",
+    "FaceChallenge",
+    "FaceEnrollment",
+    "FaceTemplate",
     "FollowUpRecord",
     "GoodsReceipt",
     "GoodsReceiptItem",

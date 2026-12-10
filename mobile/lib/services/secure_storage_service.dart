@@ -22,6 +22,7 @@ class SecureStorageService {
   static const String _kSessionExpiresAt = 'sc_session_expires_at';
   static const String _kSqlCipherKey = 'sc_sqlcipher_key';
   static const String _kDeviceId = 'sc_device_id';
+  static const String _kFaceUserHint = 'sc_face_user_hint';
 
   Future<void> _write(String key, String value) async {
     if (_memory != null) {
@@ -100,6 +101,11 @@ class SecureStorageService {
 
   Future<String?> getDeviceId() => _read(_kDeviceId);
   Future<void> saveDeviceId(String deviceId) => _write(_kDeviceId, deviceId);
+
+  Future<String?> getFaceUserHint() => _read(_kFaceUserHint);
+  Future<void> saveFaceUserHint(String emailOrId) =>
+      _write(_kFaceUserHint, emailOrId.trim());
+  Future<void> clearFaceUserHint() => _delete(_kFaceUserHint);
 
   /// Logout တွင် Tokens နှင့် Clinical Session Keys များ ရှင်းလင်းခြင်း (FR-AUTH-006)
   Future<void> clearSession() async {

@@ -39,7 +39,7 @@ from app.schemas.auth_schema import (
 )
 
 
-def _issue_token_pair(
+def issue_token_pair(
     db: Session,
     user: User,
     token_family_id: UUID | None = None,
@@ -73,6 +73,9 @@ def _issue_token_pair(
         offline_session_max_hours=settings.offline_session_max_hours,
         user=serialize_user(user),
     )
+
+
+_issue_token_pair = issue_token_pair
 
 
 def register_patient(db: Session, payload: RegisterRequest) -> TokenResponse:

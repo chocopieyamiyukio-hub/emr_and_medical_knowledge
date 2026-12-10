@@ -622,13 +622,16 @@ def link_patient_user(
     patient = db.get(Patient, patient_id)
     if patient is None or patient.is_deleted:
         raise AppError(status_code=404, code="PATIENT_NOT_FOUND", message="လူနာမတွေ့ရှိပါ။")
-    portal_user = db.get(User, payload.user_id)
+    if payload.user_id is not None:
+        portal_user = db.get(User, payload.user_id)
+    else:
+        portal_user = db.scalar(select(User).where(User.email == payload.email))
     if portal_user is None:
         raise AppError(status_code=404, code="USER_NOT_FOUND", message="User မတွေ့ရှိပါ။")
 
     existing_link = db.scalar(
         select(Patient).where(
-            Patient.user_id == payload.user_id,
+            Patient.user_id == portal_user.id,
             Patient.id != patient_id,
         )
     )
@@ -642,7 +645,7 @@ def link_patient_user(
         existing_link.user_id = None
         db.flush()
 
-    patient.user_id = payload.user_id
+    patient.user_id = portal_user.id
     patient.version += 1
     record_audit_log(
         db=db,
@@ -650,7 +653,7 @@ def link_patient_user(
         action="PATIENT_USER_LINKED",
         entity_type="PATIENT",
         entity_id=patient.id,
-        before_after={"linked_user_id": str(payload.user_id)},
+        before_after={"linked_user_id": str(portal_user.id), "linked_email": portal_user.email},
     )
     record_sync_change(
         db=db,

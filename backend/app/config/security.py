@@ -228,7 +228,7 @@ _SENSITIVE_PATTERNS = [
     (re.compile(r"(Bearer\s+)[A-Za-z0-9\-._~+/]+=*", re.IGNORECASE), r"\1[REDACTED]"),
     (
         re.compile(
-            r'(["\']?(?:password|password_hash|refresh_token|access_token|secret|token)["\']?\s*[:=]\s*["\']?)[^"\'\s,}]+(["\']?)',
+            r'(["\']?(?:password|password_hash|refresh_token|access_token|secret|token|embedding|face_template_key|face_engine_key)["\']?\s*[:=]\s*["\']?)[^"\'\s,}]+(["\']?)',
             re.IGNORECASE,
         ),
         r"\1[REDACTED]\2",

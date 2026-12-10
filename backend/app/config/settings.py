@@ -44,6 +44,25 @@ class Settings(BaseSettings):
     )
     cors_origins: str = "*"
 
+    # Face Authentication Microservice နှင့် Biometric Security ဆက်တင်များ
+    face_engine_url: str = "http://face_engine:8001"
+    face_engine_key: str = "dev-only-face-engine-internal-key-change-in-prod"
+    face_engine_timeout_seconds: float = 10.0
+    face_template_key: str = "dev-only-face-template-aes256-key-min-32-chars"
+    face_template_key_id: str = "v1"
+    face_threshold_verify: float = 0.55
+    face_pad_threshold: float = 0.45
+    face_challenge_ttl_seconds: int = 60
+    face_max_image_bytes: int = 1_048_576
+    face_min_enroll_frames: int = 3
+    face_max_enroll_frames: int = 5
+    face_rate_limit_ip_max: int = 20
+    face_rate_limit_user_max: int = 5
+    face_rate_limit_window_seconds: int = 300
+    face_lockout_max_failures: int = 5
+    face_lockout_minutes: int = 15
+    face_require_password_for_admin: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @model_validator(mode="after")
@@ -57,6 +76,14 @@ class Settings(BaseSettings):
             if "dev-only" in self.telehealth_secret or len(self.telehealth_secret) < 32:
                 raise ValueError(
                     "Production requires a strong TELEHEALTH_SECRET (32+ chars)."
+                )
+            if "dev-only" in self.face_engine_key or len(self.face_engine_key) < 32:
+                raise ValueError(
+                    "Production requires a strong FACE_ENGINE_KEY (32+ chars)."
+                )
+            if "dev-only" in self.face_template_key or len(self.face_template_key) < 32:
+                raise ValueError(
+                    "Production requires a strong FACE_TEMPLATE_KEY (32+ chars)."
                 )
             if "sqlite" in self.database_url.lower():
                 raise ValueError(

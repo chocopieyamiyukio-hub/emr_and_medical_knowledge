@@ -6,6 +6,10 @@ import '../../constants/app_strings.dart';
 import '../../logic/auth/auth_bloc.dart';
 import '../../logic/auth/auth_event.dart';
 import '../../logic/auth/auth_state.dart';
+import '../../logic/face_auth/face_auth_bloc.dart';
+import '../../logic/face_auth/face_auth_event.dart';
+import '../../services/face_capture_service.dart';
+import 'face_login_screen.dart';
 
 /// Login နှင့် Patient Self-Registration Screen (72h Offline Session Lock Notice ပါ) (FR-AUTH)။
 class LoginScreen extends StatefulWidget {
@@ -225,6 +229,34 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                           ),
                           const SizedBox(height: 8),
+                          if (!_isRegisterMode && isFaceAuthPlatformSupported()) ...[
+                            OutlinedButton.icon(
+                              onPressed: isLoading
+                                  ? null
+                                  : () {
+                                      context
+                                          .read<FaceAuthBloc>()
+                                          .add(const FaceAuthReset());
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => FaceLoginScreen(
+                                            lang: lang,
+                                            initialUserHint: _emailCtrl.text.trim().isEmpty
+                                                ? null
+                                                : _emailCtrl.text.trim(),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              icon: const Icon(Icons.face_retouching_natural),
+                              label: Text(
+                                lang == 'my'
+                                    ? 'မျက်နှာဖြင့် Login ဝင်မည်'
+                                    : 'Login with Face',
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           TextButton(
                             onPressed: isLoading
                                 ? null

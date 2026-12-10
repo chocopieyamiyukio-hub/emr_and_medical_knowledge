@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
-from app.schemas import ResponseSchema, StrictInputSchema, normalize_nfc
+from app.schemas import ResponseSchema, StrictInputSchema, normalize_nfc, validate_email_format
 
 
 class PatientContactInput(StrictInputSchema):
@@ -104,7 +104,19 @@ class PatientMergeRequest(StrictInputSchema):
 class LinkUserRequest(StrictInputSchema):
     """လူနာမှတ်တမ်းကို Portal User Account နှင့် ချိတ်ဆက်ခြင်း Request (FR-PAT-009)။"""
 
-    user_id: UUID
+    user_id: UUID | None = None
+    email: str | None = Field(default=None, min_length=5, max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def _check_email(cls, v: str | None) -> str | None:
+        return validate_email_format(v) if v is not None else None
+
+    @model_validator(mode="after")
+    def _require_user_id_or_email(self) -> LinkUserRequest:
+        if self.user_id is None and self.email is None:
+            raise ValueError("user_id သို့မဟုတ် email တစ်ခုခု ထည့်သွင်းရမည်။")
+        return self
 
 
 class PatientContactResponse(ResponseSchema):

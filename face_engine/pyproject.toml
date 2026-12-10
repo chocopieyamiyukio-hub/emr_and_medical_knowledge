@@ -1,0 +1,20 @@
+[project]
+name = "smart-clinic-face-engine"
+version = "0.1.0"
+description = "Stateless internal face recognition & quality/PAD microservice for Smart Clinic EMR"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "python-multipart>=0.0.12",
+  "pydantic>=2.9.0",
+  "pydantic-settings>=2.5.0",
+  "numpy>=1.26.0,<3.0.0",
+  "opencv-python-headless>=4.10.0",
+  "onnxruntime>=1.19.0",
+  "insightface>=0.7.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

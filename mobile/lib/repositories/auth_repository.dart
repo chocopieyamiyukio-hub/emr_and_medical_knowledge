@@ -32,19 +32,25 @@ class AuthRepository {
         },
       );
       final data = res.data!;
-      final user = UserModel.fromJson(
-        Map<String, dynamic>.from(data['user'] as Map),
-      );
-      await _secureStorage.saveSession(
-        accessToken: data['access_token'] as String,
-        refreshToken: data['refresh_token'] as String,
-        user: user,
-        offlineTtlHours: (data['offline_session_max_hours'] as int?) ?? 72,
-      );
-      return user;
+      return await persistTokenResponse(data);
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }
+  }
+
+  /// Login / Face Verify မှ ပြန်လာသော TokenResponse ကို SecureStorage တွင် သိမ်းဆည်းခြင်း
+  Future<UserModel> persistTokenResponse(Map<String, dynamic> data) async {
+    final user = UserModel.fromJson(
+      Map<String, dynamic>.from(data['user'] as Map),
+    );
+    await _secureStorage.saveSession(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+      user: user,
+      offlineTtlHours: (data['offline_session_max_hours'] as int?) ?? 72,
+    );
+    await _secureStorage.saveFaceUserHint(user.email);
+    return user;
   }
 
   Future<UserModel> registerPatient({
@@ -64,16 +70,7 @@ class AuthRepository {
         },
       );
       final data = res.data!;
-      final user = UserModel.fromJson(
-        Map<String, dynamic>.from(data['user'] as Map),
-      );
-      await _secureStorage.saveSession(
-        accessToken: data['access_token'] as String,
-        refreshToken: data['refresh_token'] as String,
-        user: user,
-        offlineTtlHours: (data['offline_session_max_hours'] as int?) ?? 72,
-      );
-      return user;
+      return await persistTokenResponse(data);
     } on DioException catch (e) {
       throw _dioClient.parseError(e);
     }

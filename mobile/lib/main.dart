@@ -14,6 +14,7 @@ import 'logic/auth/auth_bloc.dart';
 import 'logic/auth/auth_event.dart';
 import 'logic/auth/auth_state.dart';
 import 'logic/emr/encounter_bloc.dart';
+import 'logic/face_auth/face_auth_bloc.dart';
 import 'logic/knowledge/knowledge_bloc.dart';
 import 'logic/patient/patient_bloc.dart';
 import 'logic/pharmacy/inventory_cubit.dart';
@@ -24,6 +25,7 @@ import 'repositories/ai_repository.dart';
 import 'repositories/appointment_repository.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/emr_repository.dart';
+import 'repositories/face_auth_repository.dart';
 import 'repositories/knowledge_repository.dart';
 import 'repositories/patient_repository.dart';
 import 'repositories/pharmacy_repository.dart';
@@ -75,6 +77,7 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
   late final DioClientService _dioClient;
 
   late final AuthRepository _authRepo;
+  late final FaceAuthRepository _faceAuthRepo;
   late final PatientRepository _patientRepo;
   late final AppointmentRepository _apptRepo;
   late final EmrRepository _emrRepo;
@@ -103,6 +106,12 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
       dioClient: _dioClient,
       secureStorage: _secureStorage,
       clinicalDb: _clinicalDb,
+      connectivity: _connectivity,
+    );
+    _faceAuthRepo = FaceAuthRepository(
+      dioClient: _dioClient,
+      authRepository: _authRepo,
+      secureStorage: _secureStorage,
       connectivity: _connectivity,
     );
     _patientRepo = PatientRepository(
@@ -173,6 +182,7 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
       providers: [
         RepositoryProvider.value(value: _dioClient),
         RepositoryProvider.value(value: _authRepo),
+        RepositoryProvider.value(value: _faceAuthRepo),
         RepositoryProvider.value(value: _patientRepo),
         RepositoryProvider.value(value: _apptRepo),
         RepositoryProvider.value(value: _emrRepo),
@@ -184,6 +194,7 @@ class _SmartClinicEmrAppState extends State<SmartClinicEmrApp> {
       child: MultiBlocProvider(
         providers: [
           BlocProvider.value(value: _authBloc),
+          BlocProvider(create: (_) => FaceAuthBloc(repository: _faceAuthRepo)),
           BlocProvider(create: (_) => PatientBloc(patientRepository: _patientRepo)),
           BlocProvider(create: (_) => AppointmentBloc(appointmentRepository: _apptRepo)),
           BlocProvider(create: (_) => EncounterBloc(emrRepository: _emrRepo)),

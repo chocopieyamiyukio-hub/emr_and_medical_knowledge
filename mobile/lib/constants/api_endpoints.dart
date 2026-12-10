@@ -18,6 +18,13 @@ class ApiEndpoints {
   static const String me = '$apiPrefix/auth/me';
   static const String doctors = '$apiPrefix/auth/doctors';
 
+  // Face Authentication (1:1 Verify & Enrollment)
+  static const String faceChallenge = '$apiPrefix/face/challenge';
+  static const String faceConsent = '$apiPrefix/face/consent';
+  static const String faceEnrollment = '$apiPrefix/face/enrollment';
+  static const String faceEnroll = '$apiPrefix/face/enroll';
+  static const String faceVerify = '$apiPrefix/face/verify';
+
   // Patients
   static const String patients = '$apiPrefix/patients';
   static const String patientsMe = '$apiPrefix/patients/me';

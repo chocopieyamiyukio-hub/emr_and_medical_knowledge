@@ -16,11 +16,31 @@ services:
       timeout: 5s
       retries: 10
 
+  face_engine:
+    build: ./face_engine
+    container_name: smart_clinic_face_engine
+    environment:
+      ENGINE_ENV: development
+      ENGINE_API_KEY: ${FACE_ENGINE_KEY:-dev-only-face-engine-internal-key-change-in-prod}
+      MODEL_BACKEND: insightface
+      MODEL_NAME: buffalo_l
+      WARMUP_ON_STARTUP: "true"
+    # Internal-only service: NO host port published
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/v1/healthz')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   api:
     build: ./backend
     container_name: smart_clinic_api
     env_file:
       - ./backend/.env
+    environment:
+      FACE_ENGINE_URL: http://face_engine:8001
     command: >
       sh -c "alembic -c alembic/alembic.ini upgrade head &&
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
@@ -31,6 +51,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      face_engine:
+        condition: service_started
 
   # Background Worker: နေ့စဉ် Knowledge Review Expiry Check (FR-KH-017) နှင့် Embedding Maintenance
   worker:

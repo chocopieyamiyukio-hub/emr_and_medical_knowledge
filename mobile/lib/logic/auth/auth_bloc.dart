@@ -14,6 +14,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthRegisterRequested>(_onRegister);
     on<AuthLogoutRequested>(_onLogout);
     on<AuthSessionExpired>(_onSessionExpired);
+    on<AuthFaceAuthenticated>(_onFaceAuthenticated);
   }
 
   final AuthRepository _authRepository;
@@ -82,5 +83,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(const AuthUnauthenticated(
       errorMessage: 'Session သက်တမ်းကုန်ဆုံးသွားပါသဖြင့် ပြန်လည် Login ဝင်ပါ။',
     ));
+  }
+
+  void _onFaceAuthenticated(
+    AuthFaceAuthenticated event,
+    Emitter<AuthState> emit,
+  ) {
+    emit(AuthAuthenticated(event.user));
   }
 }

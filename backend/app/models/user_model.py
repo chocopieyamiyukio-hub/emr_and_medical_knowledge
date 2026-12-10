@@ -126,6 +126,7 @@ class UserDevice(Base):
         GUID(), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     device_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    is_kiosk: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_change_seq: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False

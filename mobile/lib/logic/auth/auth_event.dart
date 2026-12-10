@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../models/user_model.dart';
+
 /// Authentication BLoC Events (FR-AUTH-001..009)။
 sealed class AuthEvent extends Equatable {
   const AuthEvent();
@@ -40,4 +42,11 @@ class AuthLogoutRequested extends AuthEvent {
 
 class AuthSessionExpired extends AuthEvent {
   const AuthSessionExpired();
+}
+
+class AuthFaceAuthenticated extends AuthEvent {
+  const AuthFaceAuthenticated(this.user);
+  final UserModel user;
+  @override
+  List<Object?> get props => [user];
 }

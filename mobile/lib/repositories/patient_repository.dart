@@ -171,4 +171,22 @@ class PatientRepository {
       throw _dioClient.parseError(e);
     }
   }
+
+  /// လူနာမှတ်တမ်းကို Portal User Account (Email) နှင့် ချိတ်ဆက်ခြင်း (FR-PAT-009)
+  Future<PatientModel> linkPatientUser({
+    required String patientId,
+    required String email,
+  }) async {
+    try {
+      final res = await _dioClient.client.patch<Map<String, dynamic>>(
+        ApiEndpoints.patientLinkUser(patientId),
+        data: {'email': email.trim().toLowerCase()},
+      );
+      final linked = PatientModel.fromJson(res.data!);
+      await _clinicalDb.cacheServerPatients([linked], replaceRelations: true);
+      return linked;
+    } on DioException catch (e) {
+      throw _dioClient.parseError(e);
+    }
+  }
 }

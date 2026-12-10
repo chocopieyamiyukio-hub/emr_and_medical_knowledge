@@ -28,6 +28,7 @@ from app.routes import (
     appointment_routes,
     auth_routes,
     encounter_routes,
+    face_routes,
     inventory_routes,
     knowledge_routes,
     patient_routes,
@@ -157,6 +158,7 @@ def health_check() -> dict[str, str]:
 
 
 app.include_router(auth_routes.router)
+app.include_router(face_routes.router)
 app.include_router(patient_routes.router)
 app.include_router(appointment_routes.router)
 app.include_router(encounter_routes.router)

@@ -51,7 +51,9 @@ class DioClientService {
           final reqPath = error.requestOptions.path;
           if (status == 401 &&
               !reqPath.contains('/auth/login') &&
-              !reqPath.contains('/auth/refresh')) {
+              !reqPath.contains('/auth/refresh') &&
+              !reqPath.contains('/face/verify') &&
+              !reqPath.contains('/face/identify')) {
             final refreshed = await _tryRefreshTokens();
             if (refreshed) {
               final token = await _secureStorage.getAccessToken();
