@@ -175,6 +175,11 @@ class _FaceLoginScreenState extends State<FaceLoginScreen> {
               _frames.clear();
               _challenge = null;
             });
+          } else if (state is FaceAuthFailure) {
+            setState(() {
+              _frames.clear();
+              _challenge = null;
+            });
           }
         },
         builder: (context, state) {

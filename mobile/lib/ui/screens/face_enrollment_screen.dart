@@ -148,6 +148,11 @@ class _FaceEnrollmentScreenState extends State<FaceEnrollmentScreen> {
                 ),
               ),
             );
+          } else if (state is FaceAuthFailure) {
+            setState(() {
+              _frames.clear();
+              _challenge = null;
+            });
           }
         },
         builder: (context, state) {

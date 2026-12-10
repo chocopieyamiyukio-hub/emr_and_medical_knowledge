@@ -42,10 +42,11 @@ class HeuristicPADDetector:
         ycrcb = cv2.cvtColor(crop, cv2.COLOR_BGR2YCrCb)
         chroma_std = float(np.std(ycrcb[:, :, 1]) + np.std(ycrcb[:, :, 2]))
 
-        # Flat / printed low-detail or monochrome images score low
-        texture_score = min(lap_var / 120.0, 1.0)
-        chroma_score = min(chroma_std / 20.0, 1.0)
-        return round(float(np.clip(0.6 * texture_score + 0.4 * chroma_score, 0.0, 1.0)), 4)
+        # Flat / printed low-detail or monochrome images score low;
+        # calibrated for mobile front-camera face crops (which have smooth skin regions).
+        texture_score = min(lap_var / 30.0, 1.0)
+        chroma_score = min(chroma_std / 12.0, 1.0)
+        return round(float(np.clip(0.55 * texture_score + 0.45 * chroma_score, 0.0, 1.0)), 4)
 
 
 class OnnxPADDetector:

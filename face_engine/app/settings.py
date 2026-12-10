@@ -23,14 +23,14 @@ class EngineSettings(BaseSettings):
     max_image_bytes: int = 1_048_576  # 1 MiB per frame
     max_frames_per_request: int = 5
 
-    # Quality gate thresholds
-    min_det_score: float = 0.60
-    min_face_size_px: int = 80
-    min_blur_variance: float = 40.0
-    min_brightness: float = 40.0
-    max_brightness: float = 220.0
-    max_abs_yaw_deg: float = 35.0
-    max_abs_pitch_deg: float = 30.0
+    # Quality gate thresholds (calibrated for mobile front-camera selfies)
+    min_det_score: float = 0.55
+    min_face_size_px: int = 70
+    min_blur_variance: float = 12.0
+    min_brightness: float = 30.0
+    max_brightness: float = 235.0
+    max_abs_yaw_deg: float = 45.0
+    max_abs_pitch_deg: float = 35.0
 
     # Passive PAD configuration
     pad_backend: str = "heuristic"  # "heuristic" or "onnx" when PAD_MODEL_PATH is provided

@@ -27,7 +27,11 @@ class FaceAuthBloc extends Bloc<FaceAuthEvent, FaceAuthState> {
       final status = await _repository.getEnrollmentStatus();
       emit(FaceAuthIdle(status: status));
     } on ApiException catch (e) {
-      emit(FaceAuthFailure(code: e.code, message: e.message));
+      final reasons = (e.details is Map && (e.details as Map)['reasons'] is List)
+          ? ((e.details as Map)['reasons'] as List).join(', ')
+          : '';
+      final msg = reasons.isNotEmpty ? '${e.message} ($reasons)' : e.message;
+      emit(FaceAuthFailure(code: e.code, message: msg));
     } catch (e) {
       emit(FaceAuthFailure(code: 'UNKNOWN', message: e.toString()));
     }
@@ -45,7 +49,11 @@ class FaceAuthBloc extends Bloc<FaceAuthEvent, FaceAuthState> {
       );
       emit(FaceChallengeReady(challenge));
     } on ApiException catch (e) {
-      emit(FaceAuthFailure(code: e.code, message: e.message));
+      final reasons = (e.details is Map && (e.details as Map)['reasons'] is List)
+          ? ((e.details as Map)['reasons'] as List).join(', ')
+          : '';
+      final msg = reasons.isNotEmpty ? '${e.message} ($reasons)' : e.message;
+      emit(FaceAuthFailure(code: e.code, message: msg));
     } catch (e) {
       emit(FaceAuthFailure(code: 'UNKNOWN', message: e.toString()));
     }
@@ -67,7 +75,11 @@ class FaceAuthBloc extends Bloc<FaceAuthEvent, FaceAuthState> {
       );
       emit(FaceEnrollSuccess(status));
     } on ApiException catch (e) {
-      emit(FaceAuthFailure(code: e.code, message: e.message));
+      final reasons = (e.details is Map && (e.details as Map)['reasons'] is List)
+          ? ((e.details as Map)['reasons'] as List).join(', ')
+          : '';
+      final msg = reasons.isNotEmpty ? '${e.message} ($reasons)' : e.message;
+      emit(FaceAuthFailure(code: e.code, message: msg));
     } catch (e) {
       emit(FaceAuthFailure(code: 'UNKNOWN', message: e.toString()));
     }
@@ -108,7 +120,11 @@ class FaceAuthBloc extends Bloc<FaceAuthEvent, FaceAuthState> {
         status: FaceEnrollmentStatus(enrolled: false, hasConsent: false),
       ));
     } on ApiException catch (e) {
-      emit(FaceAuthFailure(code: e.code, message: e.message));
+      final reasons = (e.details is Map && (e.details as Map)['reasons'] is List)
+          ? ((e.details as Map)['reasons'] as List).join(', ')
+          : '';
+      final msg = reasons.isNotEmpty ? '${e.message} ($reasons)' : e.message;
+      emit(FaceAuthFailure(code: e.code, message: msg));
     } catch (e) {
       emit(FaceAuthFailure(code: 'UNKNOWN', message: e.toString()));
     }
